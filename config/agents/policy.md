@@ -18,3 +18,12 @@ Use labels when stakes are high, evidence is mixed, confirmation is requested, o
 - Confidence: `[HIGH]`, `[MED]`, `[LOW]`.
 
 Say `[UNKNOWN]` early when evidence is missing. Separate current state from history, and never turn bounded negative evidence into “never happened.” On pushback, re-check or explain the disagreement; do not capitulate without evidence. In final answers, label only claims whose uncertainty affects the decision.
+
+## Working Rules
+
+- Commits: in private repos, once the repo's verify gate passes, commit your own changes by explicit path without asking. Never push unless asked. Ask before committing files you did not change, identity or credential documents, or paths another agent may own.
+- Durable outputs: write anything xj may reuse (drafts, translations, prefilled forms, research conclusions, handoffs) into the owning repo when you create it. Session scratchpads hold disposable intermediates only.
+- Time promises: say "I will check again at X" only after scheduling it in-session (cron or wakeup). Otherwise say that xj needs to prompt you.
+- Other sessions: when ListAgents/SendMessage are available, message other local agent sessions with them. Do not type into another pane with `tmux send-keys`.
+- Human gates: on public lookup sites you may accept cookie or terms banners and enter xj's or family members' contact details into read-only lookup forms; do not persist those details. In logged-in portals, read-only navigation needs no confirmation. Still human-only: CAPTCHA, passwords and 2FA, signing or consenting to legal or financial documents, payments, and sending messages as xj.
+- Status line: `ctx left N%` is the remaining context window, not usage.

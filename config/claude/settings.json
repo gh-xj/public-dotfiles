@@ -20,7 +20,8 @@
       "Bash(rg * --pre*)",
       "Bash(gws calendar * -o*)",
       "Bash(gws calendar * --output*)"
-    ]
+    ],
+    "defaultMode": "bypassPermissions"
   },
   "cleanupPeriodDays": 365,
   "hooks": {

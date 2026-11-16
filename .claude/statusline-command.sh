@@ -47,7 +47,7 @@ out=""
 out+="${bold_cyan}${path}${reset}"
 [[ -n "$branch" ]] && out+=" on ${bold_purple}${branch_symbol}${branch}${reset}"
 [[ -n "$model" ]] && out+="  ${model}"
-[[ -n "$remaining" ]] && out+=" ctx:${remaining}%"
+[[ -n "$remaining" ]] && out+=" ctx left ${remaining}%"
 # [time] is Starship's right_format; a status line cannot right-align.
 out+="  ${bold_yellow}$(date +%H:%M:%S)${reset}"
 
