@@ -16,6 +16,10 @@ url = "https://github.com/oven-sh/bun/releases/download/bun-v1.3.10/bun-darwin-x
 checksum = "sha256:f9686c4e4e760db4cde77a0f1fad05e552648b9c9cbfa4f7fc9a7ec26b9f3267"
 url = "https://github.com/oven-sh/bun/releases/download/bun-v1.3.10/bun-darwin-x64-baseline.zip"
 
+[[tools."cargo:https://github.com/jackwener/wx-cli-again"]]
+version = "rev:077a54cbfe679bda963cd038d8440422907fc797"
+backend = "cargo:https://github.com/jackwener/wx-cli-again"
+
 [[tools.go]]
 version = "1.26.3"
 backend = "core:go"
@@ -63,10 +67,6 @@ backend = "npm:@googleworkspace/cli"
 [[tools."npm:@jackwener/opencli"]]
 version = "2.0.2"
 backend = "npm:@jackwener/opencli"
-
-[[tools."npm:@jackwener/wx-cli"]]
-version = "0.3.0"
-backend = "npm:@jackwener/wx-cli"
 
 [[tools."npm:@larksuite/cli"]]
 version = "1.0.98"

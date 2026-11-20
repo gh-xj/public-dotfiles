@@ -19,7 +19,7 @@ MISE_COMMANDS = {
     "npm:prettier": {"prettier"},
     "npm:@googleworkspace/cli": {"gws"},
     "npm:@jackwener/opencli": {"opencli"},
-    "npm:@jackwener/wx-cli": {"wx"},
+    "cargo:https://github.com/jackwener/wx-cli-again": {"wx"},
     "npm:@larksuite/cli": {"lark-cli"},
     "npm:@playwright/cli": {"playwright-cli"},
     "npm:ccusage": {"ccusage"},
