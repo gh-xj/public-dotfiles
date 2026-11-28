@@ -31,6 +31,10 @@
           {
             "type": "command",
             "command": "agent-workmux-status working"
+          },
+          {
+            "type": "command",
+            "command": "agent-guard prompt"
           }
         ]
       }
@@ -81,6 +85,17 @@
           {
             "type": "command",
             "command": "agent-workmux-status resume"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agent-guard post-edit"
           }
         ]
       }

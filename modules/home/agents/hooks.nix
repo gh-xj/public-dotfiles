@@ -26,6 +26,8 @@ in
       ".local/bin/agent-pane-title".source = "${paneTitle}/bin/agent-pane-title";
       ".local/bin/agent-session".source = "${session}/bin/agent-session";
       ".local/bin/agent-workmux-status".source = "${status}/bin/agent-workmux-status";
+      # Out-of-store: edits to scripts/agent-guard.py apply without a switch.
+      ".local/bin/agent-guard" = mkRepoFile "scripts/agent-guard.py";
     };
     home.packages = [ paneTitle session status ];
     home.activation.mergeCodexHooks = lib.mkIf config.xj.publicDotfiles.agents.codexHooks.seed.enable (mkMergedSettingsActivation {

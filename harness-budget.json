@@ -1,12 +1,12 @@
 {
   "docs_root": "docs",
   "tasks": 7,
-  "script_files": 30,
+  "script_files": 31,
   "script_loc": 4674,
   "docs_files": 16,
   "docs_loc": 1635,
-  "hooks": 13,
+  "hooks": 17,
   "skills": 2,
   "script_file_loc_max": 683,
-  "why": "2026-11-08: encrypted mirrors bound every operation in time and gain an opt-in unattendedPinentry for a Keychain-backed key"
+  "why": "2026-11-28: agent-guard hooks push repo checks and prompt rules to Claude and Codex instead of relying on agents reading prose"
 }

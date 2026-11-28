@@ -9,7 +9,11 @@ repo = Path(__file__).resolve().parent.parent
 claude = json.loads((repo / "config/claude/settings.json").read_text())
 assert "refreshInterval" not in claude["statusLine"]
 codex = json.loads((repo / "config/codex/hooks.json").read_text())
-assert "PostToolUse" not in claude["hooks"], "Claude resumes once per tool batch"
+assert not any(
+    "agent-workmux-status" in h["command"]
+    for entry in claude["hooks"].get("PostToolUse", [])
+    for h in entry["hooks"]
+), "Claude resumes once per tool batch"
 for config, event in ((claude, "PostToolBatch"), (codex, "PostToolUse")):
     post = config["hooks"][event][0]["hooks"][0]["command"]
     assert post == "agent-workmux-status resume"
