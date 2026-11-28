@@ -5,8 +5,8 @@
   "script_loc": 4674,
   "docs_files": 16,
   "docs_loc": 1635,
-  "hooks": 17,
+  "hooks": 18,
   "skills": 2,
   "script_file_loc_max": 683,
-  "why": "2026-11-28: agent-guard hooks push repo checks and prompt rules to Claude and Codex instead of relying on agents reading prose"
+  "why": "2026-11-28: agent-guard hooks push repo checks and prompt rules to Claude and Codex instead of relying on agents reading prose; 2026-11-28: +1 PreToolUse agent-guard pre-tool blocks literal secrets in tool input"
 }

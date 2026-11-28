@@ -2,6 +2,8 @@
 """Agent guard: push rules and checks to agents instead of hoping they read them.
 
 Subcommands (hooks pass the hook JSON on stdin):
+  pre-tool   PreToolUse hook. Blocks (exit 2) a tool call whose input contains a
+             literal secret shape (age key, ops_ token, GitHub/API keys, PEM).
   post-edit  PostToolUse hook. Records every edited path in a per-session
              ledger, then runs <repo>/tools/agent-post-edit <path> when that
              repo provides one. A failing check exits 2 so the agent sees it.
@@ -26,6 +28,15 @@ from pathlib import Path
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "agent-guard"
 RULES = Path(os.environ.get("AGENT_GUARD_RULES", Path.home() / ".config/agent-guard/rules"))
 PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
+# Secret shapes precise enough to block on. Patterns never match their own source.
+SECRETS = {
+    "age secret key": r"AGE-SECRET-KEY-1[0-9A-Z]{50,}",
+    "1Password service-account token": r"ops_eyJ[A-Za-z0-9_\-]{40,}",
+    "GitHub token": r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})",
+    "Anthropic/OpenAI API key": r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{40,}",
+    "AWS access key id": r"\bAKIA[0-9A-Z]{16}\b",
+    "private key block": r"-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{40,}",
+}
 
 
 def read_hook():
@@ -99,6 +110,32 @@ def prompt():
     return 0
 
 
+def pre_tool():
+    """Block a tool call whose input carries a literal secret (argv, file text, MCP args).
+    Fail open on any error; never echo the match."""
+    def strings(v):
+        if isinstance(v, str):
+            yield v
+        elif isinstance(v, dict):
+            for x in v.values():
+                yield from strings(x)
+        elif isinstance(v, list):
+            for x in v:
+                yield from strings(x)
+
+    try:
+        blob = "\n".join(strings(read_hook().get("tool_input") or {}))
+        hits = [name for name, rx in SECRETS.items() if re.search(rx, blob)]
+    except Exception:
+        return 0
+    if hits:
+        print(f"agent-guard: blocked, tool input contains a literal {', '.join(hits)}. "
+              "Pass secrets by file, stdin or a resolver (op read, sops -d, agent-secret), "
+              "never inline.", file=sys.stderr)
+        return 2
+    return 0
+
+
 def latest_ledger(session):
     d = STATE / "touched"
     if session:
@@ -155,13 +192,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("post-edit")
+    sub.add_parser("pre-tool")
     sub.add_parser("prompt")
     s = sub.add_parser("ship")
     s.add_argument("-m", "--message", required=True)
     s.add_argument("--session")
     s.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    return {"post-edit": post_edit, "prompt": prompt}.get(args.cmd, lambda: ship(args))()
+    return {"post-edit": post_edit, "pre-tool": pre_tool, "prompt": prompt}.get(args.cmd, lambda: ship(args))()
 
 
 if __name__ == "__main__":
