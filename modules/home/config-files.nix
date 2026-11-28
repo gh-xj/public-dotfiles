@@ -17,16 +17,6 @@ in
         runtimeInputs = [ pkgs.python3 ];
         text = ''exec python3 ${../../scripts/apfs-size.py} "$@"'';
       })
-      (pkgs.writeShellApplication {
-        name = "nvim-health";
-        runtimeInputs = [ pkgs.python3 ];
-        text = ''exec python3 ${../../scripts/nvim-health.py} "$@"'';
-      })
-      (pkgs.writeShellApplication {
-        name = "nvim-session-refresh";
-        runtimeInputs = [ pkgs.neovim pkgs.python3 (import ../../packages/tmux.nix pkgs) ];
-        text = ''exec python3 ${../../scripts/nvim-session-refresh.py} "$@"'';
-      })
     ];
     home.file = {
       ".amethyst.yml" = mkRepoFile ".config/amethyst/amethyst.yml";

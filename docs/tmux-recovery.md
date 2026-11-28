@@ -17,22 +17,8 @@ tmux-recovery orphans                         # processes that outlived their pa
 tmux-recovery status                          # re-verify every stored checkpoint (exit 1 if corrupt)
 ```
 
-Neovim configuration changes do not affect already-running processes. Refresh
-them separately after `task apply` (or a live repo-tree source change):
-
-```sh
-nvim-session-refresh                         # plan only; no process changes
-nvim-session-refresh --pane %42              # inspect one pane
-nvim-session-refresh --apply                 # refresh every safe Neovim pane
-```
-
-The refresh tool preserves named single-window tabs, active tab, cursor
-positions, cwd, pane title, and `@recovery_document`. Dirty buffers, unnamed or
-missing files, split tabs, unreachable servers, and multiple editors in one
-pane are hard per-pane skips. It never writes a buffer or invents a recovery
-file. Clean editors exit normally when possible; root or wrapper-hosted editors
-use `respawn-pane` only after the clean-state recheck. Old TUI/embed PIDs are
-signaled only after their full argv identity is rechecked.
+Neovim configuration changes do not affect already-running processes; run
+`:restart` (Neovim 0.12+) in each editor after `task apply`.
 
 Checkpoint-all is one consistent file of all sessions from a single
 `list-panes -a` plus one `ps`; a failed capture leaves the previous checkpoint
