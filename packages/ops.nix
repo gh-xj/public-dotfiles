@@ -1,5 +1,6 @@
 pkgs: [
   pkgs.awscli2
+  pkgs.blueutil
   pkgs.clamav
   pkgs.cloudflared
   pkgs.exiftool
