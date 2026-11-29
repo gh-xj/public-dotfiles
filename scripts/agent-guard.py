@@ -3,7 +3,9 @@
 
 Subcommands (hooks pass the hook JSON on stdin):
   pre-tool   PreToolUse hook. Blocks (exit 2) a tool call whose input contains a
-             literal secret shape (age key, ops_ token, GitHub/API keys, PEM).
+             literal secret shape (age key, ops_ token, GitHub/API keys, PEM), and
+             an edit to a file that holds another session's uncommitted edits
+             (per the post-edit ledgers), since one commit would sweep up both.
   post-edit  PostToolUse hook. Records every edited path in a per-session
              ledger, then runs <repo>/tools/agent-post-edit <path> when that
              repo provides one. A failing check exits 2 so the agent sees it.
@@ -37,6 +39,8 @@ SECRETS = {
     "AWS access key id": r"\bAKIA[0-9A-Z]{16}\b",
     "private key block": r"-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{40,}",
 }
+EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+CLAIM_TTL = 24 * 3600  # another session's uncommitted edit stops blocking after this
 
 
 def read_hook():
@@ -110,28 +114,71 @@ def prompt():
     return 0
 
 
-def pre_tool():
-    """Block a tool call whose input carries a literal secret (argv, file text, MCP args).
-    Fail open on any error; never echo the match."""
-    def strings(v):
-        if isinstance(v, str):
-            yield v
-        elif isinstance(v, dict):
-            for x in v.values():
-                yield from strings(x)
-        elif isinstance(v, list):
-            for x in v:
-                yield from strings(x)
+def strings(v):
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from strings(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from strings(x)
 
+
+def git_out(root, *args):
+    return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True).stdout.strip()
+
+
+def foreign_edit(hook):
+    """(path, session) when a file about to be edited already holds another session's
+    uncommitted edits. Shared checkouts stage whole files, so either commit would
+    carry the other session's hunk."""
+    if hook.get("tool_name") not in EDIT_TOOLS:
+        return None
+    me, now = hook.get("session_id") or "", time.time()
+    others = [l for l in (STATE / "touched").glob("*.jsonl")
+              if l.stem != me and now - l.stat().st_mtime < CLAIM_TTL]
+    for p in edited_paths(hook) if others else []:
+        real = os.path.realpath(p)
+        root = repo_root(real)
+        if not root:
+            continue
+        rel = os.path.relpath(real, root)
+        if not git_out(root, "status", "--porcelain", "--", rel):
+            continue
+        since = max(int(git_out(root, "log", "-1", "--format=%ct", "--", rel) or 0), now - CLAIM_TTL)
+        for ledger in others:
+            for line in ledger.read_text().splitlines():
+                e = json.loads(line)
+                if e["ts"] > since and os.path.realpath(e["path"]) == real:
+                    return rel, ledger.stem[:8]
+    return None
+
+
+def pre_tool():
+    """Block a tool call whose input carries a literal secret (argv, file text, MCP args),
+    or an edit that would mix with another session's uncommitted edits.
+    Fail open on any error; never echo the match."""
+    hook = read_hook()
     try:
-        blob = "\n".join(strings(read_hook().get("tool_input") or {}))
+        blob = "\n".join(strings(hook.get("tool_input") or {}))
         hits = [name for name, rx in SECRETS.items() if re.search(rx, blob)]
     except Exception:
-        return 0
+        hits = []
     if hits:
         print(f"agent-guard: blocked, tool input contains a literal {', '.join(hits)}. "
               "Pass secrets by file, stdin or a resolver (op read, sops -d, agent-secret), "
               "never inline.", file=sys.stderr)
+        return 2
+    try:
+        clash = foreign_edit(hook)
+    except Exception:
+        clash = None
+    if clash:
+        print(f"agent-guard: blocked, {clash[0]} has uncommitted edits from session {clash[1]}; "
+              "a commit would sweep up both. Ask that session to commit first (ListAgents, "
+              "SendMessage), or work in an agent/* worktree (EnterWorktree). If it is gone, ask xj. "
+              "Do not route around this with shell edits.", file=sys.stderr)
         return 2
     return 0
 
