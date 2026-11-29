@@ -28,6 +28,7 @@ in
       ".local/bin/agent-workmux-status".source = "${status}/bin/agent-workmux-status";
       # Out-of-store: edits to scripts/agent-guard.py apply without a switch.
       ".local/bin/agent-guard" = mkRepoFile "scripts/agent-guard.py";
+      ".local/bin/agent-job" = mkRepoFile "scripts/agent-job.py";
     };
     home.packages = [ paneTitle session status ];
     home.activation.mergeCodexHooks = lib.mkIf config.xj.publicDotfiles.agents.codexHooks.seed.enable (mkMergedSettingsActivation {

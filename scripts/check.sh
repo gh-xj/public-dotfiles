@@ -17,6 +17,7 @@ generation="$(nix_cmd build --no-link --print-out-paths .#)"
 check_python="$(nix_cmd eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem}.python3.outPath')/bin/python3"
 python3 scripts/verify-generated-links.py "$generation" \
   --map "/Users/example/public-dotfiles=$repo_root"
+python3 scripts/test-agent-guard.py
 python3 scripts/test-agent-status.py
 python3 scripts/test-apfs-size.py
 python3 scripts/test-macos-settings.py

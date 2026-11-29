@@ -12,6 +12,12 @@ Subcommands (hooks pass the hook JSON on stdin):
   prompt     UserPromptSubmit hook. Prints the body of every rule file in
              $AGENT_GUARD_RULES (default ~/.config/agent-guard/rules) whose
              first line `match: <regex>` matches the prompt.
+  session-start  SessionStart hook. Silent when all is well; otherwise at most one
+             short stdout line per check (the agent's context): a TZ that
+             differs from the system zone, uncommitted paths older than
+             $AGENT_GUARD_DIRTY_DAYS (default 7) in the cwd repo, and scheduled
+             jobs whose outcome record is failed, stale or unreadable.
+             Never fails the session.
   ship       Commit what this session edited: group ledger paths by repo, run
              the repo gate (`task verify`, else `task check`), then commit only
              those paths. Never pushes. Usage: ship -m MSG [--session ID] [--dry-run]
@@ -41,6 +47,8 @@ SECRETS = {
 }
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 CLAIM_TTL = 24 * 3600  # another session's uncommitted edit stops blocking after this
+JOBS = ".local/state/public-dotfiles/jobs"  # outcome records; same reader contract as `task doctor`
+DIRTY_STAT_CAP = 200
 
 
 def read_hook():
@@ -111,6 +119,81 @@ def prompt():
             out.append(body.strip())
     if out:
         print("\n\n".join(out))
+    return 0
+
+
+def tz_line(env=None, link="/etc/localtime"):
+    """An inherited TZ that disagrees with the system zone makes every date in the shell wrong."""
+    tz = (os.environ if env is None else env).get("TZ", "").lstrip(":").rpartition("zoneinfo/")[2]
+    system = os.readlink(link).partition("zoneinfo/")[2]
+    if tz and system and tz != system:
+        return f"TZ={tz} but system zone is {system}; dates in this shell are wrong. Prefix commands with env -u TZ."
+    return None
+
+
+def dirty_line(cwd, now=None, days=None):
+    """Uncommitted paths in the cwd repo whose oldest mtime is past the threshold."""
+    days = float(os.environ.get("AGENT_GUARD_DIRTY_DAYS") or 7) if days is None else days
+    def git(*args):
+        return subprocess.run(["git", "--no-optional-locks", "-C", cwd, *args], capture_output=True, text=True, timeout=2)
+    top = git("rev-parse", "--show-toplevel")
+    if top.returncode != 0:
+        return None
+    root, paths, skip = top.stdout.strip(), [], False
+    for entry in git("status", "--porcelain", "-z").stdout.split("\0"):
+        if skip or len(entry) < 4:
+            skip = False  # the second field of a rename/copy is its source path
+            continue
+        skip = "R" in entry[:2] or "C" in entry[:2]
+        paths.append(entry[3:])
+    mtimes = []
+    for rel in paths[:DIRTY_STAT_CAP]:
+        try:
+            mtimes.append(os.lstat(os.path.join(root, rel)).st_mtime)
+        except OSError:
+            pass  # deleted paths have no age
+    age = ((time.time() if now is None else now) - min(mtimes)) / 86400 if mtimes else 0
+    if age <= days:
+        return None
+    return f"{Path(root).name}: {len(paths)} uncommitted paths, oldest {int(age)} days. Commit or ask xj."
+
+
+def jobs_line(home=None, now=None, limit=6):
+    """Scheduled jobs whose last outcome is failed, stale or unreadable (see public-control job_outcomes)."""
+    now = time.time() if now is None else now
+    bad = []
+    for path in sorted(Path(home or Path.home(), JOBS).glob("*.json")):
+        try:
+            record = json.loads(path.read_text())
+        except (OSError, ValueError):
+            record = None
+        if not isinstance(record, dict) or not isinstance(record.get("at"), int) or not isinstance(record.get("expires"), int):
+            bad.append(f"{path.stem} unreadable")
+        elif record.get("ok") is not True:
+            detail = " ".join(str(record.get("detail") or "").split())[:40]
+            bad.append(f"{path.stem} failed" + (f" ({detail})" if detail else ""))
+        elif now > record["expires"]:
+            bad.append(f"{path.stem} stale ({int((now - record['at']) / 86400)}d since last run)")
+    if not bad:
+        return None
+    more = f", +{len(bad) - limit} more" if len(bad) > limit else ""
+    return f"scheduled jobs need attention: {', '.join(bad[:limit])}{more}. Records: ~/{JOBS}/"
+
+
+def session_start():
+    """Every check fails open and alone: a broken check must not cost the session or the others."""
+    try:
+        hook = {} if sys.stdin.isatty() else read_hook()
+        cwd = hook.get("cwd") or os.getcwd()
+    except Exception:
+        cwd = os.getcwd()
+    for check in (tz_line, lambda: dirty_line(cwd), jobs_line):
+        try:
+            line = check()
+        except Exception:
+            line = None
+        if line:
+            print("[agent-guard: session] " + line)
     return 0
 
 
@@ -241,12 +324,14 @@ def main():
     sub.add_parser("post-edit")
     sub.add_parser("pre-tool")
     sub.add_parser("prompt")
+    sub.add_parser("session-start")
     s = sub.add_parser("ship")
     s.add_argument("-m", "--message", required=True)
     s.add_argument("--session")
     s.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    return {"post-edit": post_edit, "pre-tool": pre_tool, "prompt": prompt}.get(args.cmd, lambda: ship(args))()
+    return {"post-edit": post_edit, "pre-tool": pre_tool, "prompt": prompt,
+            "session-start": session_start}.get(args.cmd, lambda: ship(args))()
 
 
 if __name__ == "__main__":

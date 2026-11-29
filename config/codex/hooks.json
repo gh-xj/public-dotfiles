@@ -64,6 +64,10 @@
           {
             "type": "command",
             "command": "agent-session codex start"
+          },
+          {
+            "type": "command",
+            "command": "agent-guard session-start"
           }
         ]
       }
