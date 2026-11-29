@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Report missing, duplicate or wrongly owned providers for declared commands."""
+"""Report missing, duplicate or wrongly owned providers for declared commands and apps."""
 import argparse
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import subprocess
@@ -101,6 +102,74 @@ def provider(path, home, profile):
     return label(path.parent, home, profile)
 
 
+# Setapp has no CLI, so its apps are declared as `# setapp "Name"` comments that
+# `brew bundle` ignores; this audit is the only reader.
+LEDGER_PATTERNS = {
+    "brew": r'\s*brew\s+"([^"]+)"',
+    "cask": r'\s*cask\s+"([^"]+)"',
+    "mas": r'\s*mas\s+"[^"]*",\s*id:\s*(\d+)',
+    "setapp": r'\s*#\s*setapp\s+"([^"]+)"',
+}
+
+
+def app_ledger(brewfiles):
+    ledger = {kind: set() for kind in LEDGER_PATTERNS}
+    for brewfile in brewfiles:
+        for line in brewfile.read_text().splitlines():
+            for kind, pattern in LEDGER_PATTERNS.items():
+                if match := re.match(pattern, line):
+                    ledger[kind].add(match.group(1).rsplit("/", 1)[-1])
+    return ledger
+
+
+def installed_apps(brew, mas, setapp_dir):
+    """Installed names per channel as {kind: {key: label}}, plus inventory errors."""
+    installed, errors = {}, []
+    def run(kind, *command):
+        result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        if result.returncode:
+            errors.append((kind, " ".join(command[1:]) + " failed"))
+            return None
+        return [line for line in result.stdout.splitlines() if line.strip()]
+    if brew:
+        for kind, command in (("brew", ("leaves", "--installed-on-request")), ("cask", ("list", "--cask"))):
+            if (lines := run(kind, brew, *command)) is not None:
+                installed[kind] = {name.rsplit("/", 1)[-1]: name for name in lines}
+    if mas and (lines := run("mas", mas, "list")) is not None:
+        installed["mas"] = {line.split()[0]: " ".join(line.split()[1:]) for line in lines}
+    if setapp_dir.is_dir():
+        installed["setapp"] = {app.stem: app.stem for app in setapp_dir.glob("*.app")}
+    return installed, errors
+
+
+def duplicate_apps(app_dirs):
+    """Group apps installed twice, e.g. a cask and a Setapp build of the same app."""
+    seen = {}
+    for directory in app_dirs:
+        for app in directory.glob("*.app") if directory.is_dir() else []:
+            try:
+                bundle = str(plistlib.loads((app / "Contents/Info.plist").read_bytes()).get("CFBundleIdentifier", ""))
+            except (OSError, ValueError, plistlib.InvalidFileException):
+                bundle = ""
+            keys = {("name", app.stem.lower())} | ({("id", bundle.lower().removesuffix("-setapp"))} if bundle else set())
+            for key in keys:
+                seen.setdefault(key, set()).add(str(app))
+    return sorted({tuple(sorted(paths)) for paths in seen.values() if len(paths) > 1})
+
+
+def audit_apps(ledger, installed, errors, duplicates):
+    issues = [f"{kind} inventory: {error}" for kind, error in errors]
+    for kind in LEDGER_PATTERNS:
+        for key in sorted(set(installed.get(kind, {})) - ledger[kind]):
+            label_text = installed[kind][key]
+            issues.append(f"undeclared {kind}: {key}" + (f" ({label_text})" if label_text != key else ""))
+    # `brew bundle check` covers missing brew, cask and mas entries; only Setapp needs this.
+    if "setapp" in installed:
+        issues += [f"missing setapp: {name}" for name in sorted(ledger["setapp"] - set(installed["setapp"]))]
+    issues += ["duplicate app: " + ", ".join(paths) for paths in duplicates]
+    return issues
+
+
 def audit(home, profile, brewfiles, mise_config, path_value):
     declared = {}
     for command in executables(profile / "home-path/bin"):
@@ -150,7 +219,17 @@ def main():
         state = "missing" if not providers else ("owner mismatch: " if len(providers) == 1 else "duplicate: ") + ", ".join(providers)
         print(f"{command}: {state}")
     print(f"command provenance: {len(declared)} declared commands, {len(issues)} issue(s)")
-    raise SystemExit(bool(issues))
+    brew = shutil.which("brew", path=args.path) or next((p for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if Path(p).is_file()), None)
+    ledger = app_ledger(args.brewfiles)
+    installed, errors = installed_apps(brew, shutil.which("mas", path=args.path), Path("/Applications/Setapp"))
+    app_issues = audit_apps(ledger, installed, errors,
+                            duplicate_apps([Path("/Applications"), Path("/Applications/Setapp"), args.home / "Applications"]))
+    for issue in app_issues:
+        print(issue)
+    if app_issues:
+        print('fix: declare each app once with a reason (Setapp: `# setapp "Name"`) or uninstall it without --zap')
+    print(f"app ledger: {sum(map(len, ledger.values()))} declared, {len(app_issues)} issue(s)")
+    raise SystemExit(bool(issues or app_issues))
 
 
 if __name__ == "__main__":

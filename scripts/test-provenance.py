@@ -54,4 +54,29 @@ with tempfile.TemporaryDirectory(prefix="provenance-") as tmp:
     overlay.write_text('brew "mosh"\n')
     brewfile.write_text('brew "duti"\n')
     assert provenance.brew_commands([brewfile, overlay], None)[0] == {"duti", "mosh"}
-print("managed command provenance fixtures passed")
+
+    overlay.write_text('brew "steipete/tap/imsg"\ncask "zed" if true # editor\n'
+                       'mas "WhatsApp Messenger", id: 310633997\n# setapp "Timing" # time tracking\n# CleanShot X note\n')
+    ledger = provenance.app_ledger([brewfile, overlay])
+    assert ledger == {"brew": {"duti", "imsg"}, "cask": {"zed"}, "mas": {"310633997"}, "setapp": {"Timing"}}
+    installed = {"brew": {"duti": "duti", "imsg": "steipete/tap/imsg", "libmtp": "libmtp"},
+                 "cask": {"zed": "zed", "timing": "timing"}, "mas": {"310633997": "WhatsApp", "409201541": "Pages"},
+                 "setapp": {"Yoink": "Yoink"}}
+    assert provenance.audit_apps(ledger, installed, [], []) == [
+        "undeclared brew: libmtp", "undeclared cask: timing", "undeclared mas: 409201541 (Pages)",
+        "undeclared setapp: Yoink", "missing setapp: Timing"]
+    assert provenance.audit_apps(ledger, {}, [("mas", "list failed")], []) == ["mas inventory: list failed"]
+
+    apps, setapp_apps = base / "Applications", base / "Applications/Setapp"
+    def app(directory, name, bundle):
+        (directory / f"{name}.app/Contents").mkdir(parents=True)
+        (directory / f"{name}.app/Contents/Info.plist").write_bytes(provenance.plistlib.dumps({"CFBundleIdentifier": bundle}))
+    app(apps, "Timing", "info.eurocomp.Timing2")
+    app(setapp_apps, "Timing", "info.eurocomp.Timing-setapp")
+    app(apps, "Yoink Helper", "at.EternalStorms.Yoink")
+    app(setapp_apps, "Yoink", "at.EternalStorms.Yoink-setapp")
+    app(apps, "Zed", "dev.zed.Zed")
+    assert provenance.duplicate_apps([apps, setapp_apps, base / "missing"]) == sorted([
+        tuple(sorted((str(apps / "Timing.app"), str(setapp_apps / "Timing.app")))),
+        tuple(sorted((str(apps / "Yoink Helper.app"), str(setapp_apps / "Yoink.app"))))])
+print("managed command and app provenance fixtures passed")

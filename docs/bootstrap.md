@@ -157,8 +157,9 @@ readlink ~/.local/state/nix/profiles/home-manager
 ```
 
 Expected: the profile link moves to the previous `home-manager-*-link` and its
-activation completes. This does not uninstall apps. Remove extras individually;
-never use `brew bundle cleanup`.
+activation completes. This does not uninstall apps. Remove extras individually
+and without `--zap`, which can trash a data dir that another channel's build of
+the same app still uses; never use `brew bundle cleanup`.
 
 ## Package and config ownership after bootstrap
 

@@ -35,7 +35,10 @@ the locked mise toolset. The public `Brewfile` is the baseline every Mac needs;
 each entry names its public consumer or baseline role, and check rejects taps
 and App Store apps there. An overlay keeps personal or work apps in its own
 ledger and passes it as `task --dir <public> apps EXTRA_BREWFILE=<file>` (same
-for `doctor`, which checks both ledgers and audits their formulae). Rebuilds do not update lock files;
+for `doctor`, which checks both ledgers and audits their formulae). Doctor also
+fails on any installed formula, cask, App Store or Setapp app that no ledger
+declares, and on an app installed from two channels; Setapp has no CLI, so an
+overlay declares its apps as `# setapp "Name"` comments. Rebuilds do not update lock files;
 dependency updates are a separate reviewed change. The configured owner retains
 responsibility for its host selection and private data.
 

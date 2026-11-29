@@ -8,7 +8,7 @@ brew "duti" # needs: config/macos/default-openers.duti
 brew "pngpaste" # needs: nvim markdown image paste
 
 cask "font-symbols-only-nerd-font" # needs: Ghostty and Zed fonts
-cask "font-recursive-code" # needs: Ghostty and Zed fonts
+cask "font-recursive-mono-nerd-font" # needs: RecMono* Nerd Font in Ghostty and Zed
 cask "font-monaspace" # needs: Zed buffer font
 cask "ghostty" # needs: .config/ghostty
 cask "zed" # needs: .config/zed
