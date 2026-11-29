@@ -24,6 +24,16 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agent-guard pre-tool"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "hooks": [
