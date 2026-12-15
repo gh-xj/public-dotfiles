@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -350,10 +351,18 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
             found = [item for item in engine.preflight()["agents_mid_task"] if item["pane"].endswith(agent)]
             assert bool(found) == expected and (not found or found[0]["status"] == status), (status, found)
         tmux("kill-window", "-t", agent)
-        tmux("send-keys", "-t", editor_pane, ":echo \"a\\nb\\nc\"", "Enter")
-        time.sleep(0.5)
-        report = engine.preflight()
-        assert any(item["pane"].endswith(editor_pane) for item in report["editors_unresponsive"]), report
+        table = r.process_table()
+        editor_pids = [pid for pid in r.subtree(table, int(engine.field(editor_pane, "pane_pid")))
+                       if pid in table and table[pid][2] == "nvim"]
+        assert editor_pids
+        try:
+            for editor_pid in editor_pids:
+                os.kill(editor_pid, signal.SIGSTOP)
+            report = engine.preflight()
+            assert any(item["pane"].endswith(editor_pane) for item in report["editors_unresponsive"]), report
+        finally:
+            for editor_pid in editor_pids:
+                os.kill(editor_pid, signal.SIGCONT)
         tmux("kill-window", "-t", editor_pane)
         tmux("kill-window", "-t", shell_pane)
         # Orphans: ppid-1 processes carrying this server's TMUX and a dead pane id.

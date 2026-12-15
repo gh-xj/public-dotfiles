@@ -11,7 +11,7 @@ pkgs: [
   pkgs.gopls
   pkgs.lazygit
   pkgs.marksman
-  pkgs.neovim
+  (import ./neovim.nix pkgs)
   pkgs.nil
   pkgs.nixfmt
   pkgs.pyright
