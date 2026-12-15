@@ -15,6 +15,7 @@ in
     xdg.configFile = lib.optionalAttrs pkgs.stdenv.isDarwin {
       "ghostty/user.conf" = publicDotfilesDelivery.mkRepoFile ".config/ghostty/config";
       "rex/init.lua" = publicDotfilesDelivery.mkRepoFile ".config/rex/init.lua";
+      "rex/fzf-url.sh" = publicDotfilesDelivery.mkRepoFile ".config/rex/fzf-url.sh";
     };
 
     programs.ghostty = {

@@ -81,3 +81,21 @@ rex.bind("vimcopy/y", "copy_yank")
 rex.bind("vimcopy/enter", "copy_yank")
 rex.bind("vimcopy/shift+j", "pane.copy_mode.move", { to = "down", count = 5 })
 rex.bind("vimcopy/shift+k", "pane.copy_mode.move", { to = "up", count = 5 })
+
+-- fzf URL picker (tmux-fzf-url: prefix + u). Opens a split below, fzf-selects URLs
+-- from the source pane's screen + scrollback, `open`s them, split closes on exit.
+rex.action{ name = "fzf_url", title = "Pick URL from Pane (fzf)", run = function(ctx)
+  rex.exec({ "rex", "split", "--split=below", "--ratio=40", "--",
+             os.getenv("HOME") .. "/.config/rex/fzf-url.sh", ctx.block_id })
+end }
+rex.bind("ctrl+s>u", "fzf_url")
+
+-- Jump to tab N (tmux M-1..9 / Ghostty cmd+1..9). alt+9 = last tab.
+for i = 1, 8 do
+  rex.bind("alt+" .. i, "client.tab.goto", { index = i })
+end
+rex.bind("alt+9", "client.tab.goto", { index = -1 })
+
+-- Reorder tabs (tmux swap-window left/right).
+rex.bind("ctrl+shift+left", "client.tab.move.backward")
+rex.bind("ctrl+shift+right", "client.tab.move.forward")
