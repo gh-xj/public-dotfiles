@@ -10,6 +10,8 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
+for name in subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).split():
+    os.environ.pop(name, None)
 repo = Path(__file__).resolve().parent.parent
 
 

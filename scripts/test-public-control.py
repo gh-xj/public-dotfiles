@@ -10,6 +10,9 @@ import tempfile
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
+git_local_names = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).split()
+for name in git_local_names:
+    os.environ.pop(name, None)
 root = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("public_control", root / "scripts/public-control.py")
 control = importlib.util.module_from_spec(spec)
@@ -136,8 +139,16 @@ with tempfile.TemporaryDirectory(prefix="doctor-upstream-") as tmp:
     (overlay / "legacy.nix").write_text("# upstream-pending: topic-without-a-date\n")
     (overlay / "scripts").mkdir()
     (overlay / "scripts/test-fixtures.py").write_text('"# upstream-pending: 2026-01-01-a-test-fixture"\n')
-    subprocess.run(["git", "init", "-q", str(overlay)], check=True)
-    subprocess.run(["git", "-C", str(overlay), "add", "host.nix", "legacy.nix", "scripts/test-fixtures.py"], check=True)
+    sentinel = Path(tmp) / "sentinel"
+    subprocess.run(["git", "init", "-q", str(sentinel)], check=True)
+    config = sentinel / ".git/config"
+    before = config.read_bytes()
+    with patch.dict(os.environ, {"GIT_DIR": str(sentinel / ".git"), "GIT_INDEX_FILE": str(sentinel / ".git/index")}):
+        git_env = {key: value for key, value in os.environ.items() if key not in git_local_names}
+        subprocess.run(["git", "init", "-q", str(overlay)], env=git_env, check=True)
+        subprocess.run(["git", "-C", str(overlay), "add", "host.nix", "legacy.nix", "scripts/test-fixtures.py"],
+                       env=git_env, check=True)
+    assert config.read_bytes() == before and not (sentinel / ".git/index").exists()
     assert control.upstream_proposals(repo, overlay) == {"pending": ["2026-10-08-kept"], "stale_overlay_markers": ["2026-09-01-landed"],
                                                         "malformed_overlay_markers": ["topic-without-a-date"]}
     assert control.upstream_proposals(repo) == {"pending": ["2026-10-08-kept"], "stale_overlay_markers": [], "malformed_overlay_markers": []}

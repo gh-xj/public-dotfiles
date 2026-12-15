@@ -11,6 +11,12 @@ nix_cmd() {
 
 gitleaks protect --staged --source . --redact --no-banner
 ./scripts/verify-denylist.sh
+# Git hooks export repository and index settings. Generation checks
+# and their temporary repositories must discover their own Git state.
+local_git_names="$(git rev-parse --local-env-vars)"
+while IFS= read -r name; do
+  unset "$name"
+done <<< "$local_git_names"
 python3 scripts/check-harness-budget.py
 nix_cmd flake check --no-write-lock-file
 generation="$(nix_cmd build --no-link --print-out-paths .#)"

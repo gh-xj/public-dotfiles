@@ -21,6 +21,18 @@ there; everything below is shared.
    `git commit`, or adjacent git reads in parallel; transient `index.lock`
    races are easy to trigger in this workflow.
 
+## Shared worktrees
+
+`git commit --only -- path` preserves other staged paths and uses the entire
+working-tree content of each named file. Use it only when all changes in each
+named file are yours. If another session has edited the same file, coordinate
+with its owner or use a separate worktree. Keep rebases out of shared worktrees
+with staged changes.
+
+Before using Git from a hook to inspect another checkout or create a fixture,
+clear the names listed by `git rev-parse --local-env-vars` in that subprocess.
+Give fixture commits their identity through command options or environment.
+
 ## Before Commit
 
 1. Stage explicit paths only:

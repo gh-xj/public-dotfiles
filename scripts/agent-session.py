@@ -60,7 +60,9 @@ def main():
     # Presentation only: never return Claude sessionTitle, which would replace
     # its native first-prompt title. Official statusLine names supersede this.
     cwd = data.get("cwd") or os.getcwd()
-    result = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    names = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).split()
+    git_env = {key: value for key, value in os.environ.items() if key not in names}
+    result = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True, env=git_env)
     repo = Path(result.stdout.strip() if result.returncode == 0 else cwd).name or "session"
     subprocess.run(["agent-pane-title", "set", provider.capitalize() + " · " + repo], check=True)
 
