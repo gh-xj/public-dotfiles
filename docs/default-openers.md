@@ -14,5 +14,9 @@ activation when the Homebrew binary is present. On a new Mac, run `task apps`
 and then `task apply`. Run as the logged-in user, without sudo. Query current
 state directly with `duti -x md` or `duti -x pdf`.
 
+For an extension no app declares, duti's own lookup can yield a dynamic UTI
+that LaunchServices rejects. Read the one macOS assigns with
+`mdls -name kMDItemContentType FILE` and pass it as `duti -s BUNDLE_ID dyn.... all`.
+
 Typora's license, purchase account and activation state remain private and
 app-owned. They are not part of the public policy or the bootstrap.

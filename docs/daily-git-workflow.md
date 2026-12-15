@@ -36,11 +36,15 @@ Give fixture commits their identity through command options or environment.
 Stashes and `git worktree prune` apply across the repository. For shared work,
 prefer a checkpoint commit on your own branch. Use absolute paths for
 `git -C … worktree add` because relative paths resolve against that checkout.
-An unmatched pathspec aborts the entire `git add`.
+An unmatched pathspec aborts the entire `git add`. Before aligning a checkout
+to another ref, run `git cherry` for commits that would be lost, and prefer
+`git reset --keep` to `--hard`: it refuses to discard local edits.
 
 A local `core.hooksPath` replaces the global Git hook path. Check its source
 with `git config --show-origin --get core.hooksPath`. In a linked worktree,
-`git rev-parse --git-path hooks` locates the normal hook directory.
+`git rev-parse --git-path hooks` locates the normal hook directory. A hook that
+chains to the global one needs `git config --global --path core.hooksPath`
+(expands `~`), a guard against double chaining, and `|| exit $?`.
 
 ## Before Commit
 
