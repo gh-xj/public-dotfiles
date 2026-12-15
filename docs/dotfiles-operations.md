@@ -97,9 +97,13 @@ use the same PATH; language runtimes do not leak in from ecosystem-specific
 global bin directories.
 
 `doctor` compares the live home with its active generation, checks macOS and
-Brewfile drift, and audits every command declared by Home Manager, Brewfile, or
-mise. Missing, duplicate or wrongly owned managed providers are failures; doctor
-reports them without installing, removing, or activating anything.
+Brewfile drift with Homebrew auto-update disabled, and audits every command
+declared by Home Manager, Brewfile, or mise. Missing, duplicate or wrongly
+owned managed providers are failures.
+
+Generation comparison reads generated output and uses the destination of
+out-of-store links as their identity. An unavailable or over-limit fingerprint
+leaves the comparison unknown and the live checks still run.
 
 After a package change, start a new shell or `rehash`; restart running programs
 that still hold old code. For app configuration, follow the plan's reload

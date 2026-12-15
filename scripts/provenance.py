@@ -210,6 +210,8 @@ def main():
     if args.path is None:
         # Audit what a new shell gets, not the possibly stale caller environment.
         env = {"HOME": str(args.home), "USER": os.environ.get("USER", "")}
+        if "HOMEBREW_NO_AUTO_UPDATE" in os.environ:
+            env["HOMEBREW_NO_AUTO_UPDATE"] = os.environ["HOMEBREW_NO_AUTO_UPDATE"]
         args.path = subprocess.run(["/bin/zsh", "-lc", 'print -r -- "$PATH"'], env=env,
                                    capture_output=True, text=True, check=True).stdout.strip()
     args.brewfiles = args.brewfiles or [Path(__file__).resolve().parent.parent / "Brewfile"]
