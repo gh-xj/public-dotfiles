@@ -2,27 +2,22 @@
 
 buildGoModule rec {
   pname = "work-cli";
-  version = "0.3.0";
+  version = "0.4.0";
 
   src = fetchFromGitHub {
     owner = "gh-xj";
     repo = "work-cli";
     rev = "v${version}";
-    hash = "sha256-PGAwD4kcBx1nypI6UFiSkVKkU1mBCoB1Z7dLzhxemzM=";
+    hash = "sha256-3dDWULLMmbuBzWC9fBIEy4p+DKY0QgsZZUjyWYYA1WY=";
   };
 
   vendorHash = "sha256-97TzBn+JtSjCkA0CORFE8Rb8OGKg7qBJsEFEnBut8Kk=";
-
-  # Lossless store rewrite (subsumes the earlier done-note fix): untouched keys are kept byte for byte,
-  # fields are declared in config.yaml, claims live on the item, plus ask/answer, check, brief, board.
-  # upstream-pending: 2026-12-14-work-cli-lossless-store (see .upstream/). Drop when upstream ships it.
-  patches = [ ./work-cli-lossless-store.patch ];
 
   subPackages = [ "cmd/work" ];
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/gh-xj/work-cli/internal/workcli.appVersion=v${version}-lossless-store"
+    "-X github.com/gh-xj/work-cli/internal/workcli.appVersion=v${version}"
   ];
 
   meta = {
