@@ -65,7 +65,7 @@ version = "0.22.5"
 backend = "npm:@googleworkspace/cli"
 
 [[tools."npm:@jackwener/opencli"]]
-version = "2.0.2"
+version = "2.1.0"
 backend = "npm:@jackwener/opencli"
 
 [[tools."npm:@larksuite/cli"]]
