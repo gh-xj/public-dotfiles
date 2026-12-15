@@ -88,9 +88,24 @@ to this tmux server. Give the PID and duration to the process owner.
 2. Use `tmux-recovery scans` for long searches and `tmux-recovery orphans` for
    processes that outlived their panes. Check the PID, owner and elapsed time
    before acting. A process name alone does not establish ownership.
+   High load with low per-process CPU is I/O wait: `iostat -w 1 -c 2`.
+   Sort `ps -Ao pid,%cpu,rss,comm -r` and sum RSS per command name.
+   A PID's pane is `ps -Eww -o command= -p PID | grep -o
+   'TMUX_PANE=%[0-9][0-9]*'`, or walk `ps -o ppid=` up to a `#{pane_pid}` from
+   `tmux list-panes -a -F '#{pane_pid} #{pane_id}'`. Record
+   `ps -o pid,ppid,etime,command -p PID` and tell the owner; do not stop a
+   process that holds a lock others wait on (Git index, Nix store).
 3. Run `tmux-recovery preflight --bundle DIR` to collect a local diagnostic
    bundle. Resolve the reported unsaved buffers and active workloads first.
-4. For a planned reboot, run `checkpoint-all` after preflight is clear.
+4. Known triggers: WindowServer over 100% CPU after a display change
+   (`timeout 20 log show --last 15m --style compact --predicate 'process ==
+   "WindowServer"' | grep -c kCGSDisplayDidReconfigure2`; it ends on its own);
+   `softwareupdated` downloading in disk wait (`softwareupdate -l` hangs
+   meanwhile); an idle OrbStack Kubernetes cluster or forgotten container
+   (`docker ps`); and a leftover headless Chrome that owns the LaunchServices
+   entry (compare `lsappinfo info -only pid "Google Chrome"` with `pgrep -f --
+   --headless`). Slow new panes under load are the load, not shell startup.
+5. For a planned reboot, run `checkpoint-all` after preflight is clear.
    After restart, run `restore FILE` for a preview, then `restore FILE --apply`.
    Resume a single pane by ID or use the memory gate and cap in `resume --all`.
 

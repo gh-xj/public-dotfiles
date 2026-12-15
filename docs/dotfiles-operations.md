@@ -50,6 +50,13 @@ Self-updating apps often finish installing after a full quit. Read
 `CFBundleShortVersionString` from the app's `Contents/Info.plist` when its
 installed version differs from the Brewfile receipt. Use the app's updater
 first, with a targeted Homebrew upgrade available for repair.
+`brew outdated` and `brew upgrade` skip casks marked `auto_updates true`
+unless `--greedy` is passed, so the receipt lags and the app's updater owns
+them. Sparkle and Squirrel stage an update and install it on a real quit
+(Cmd-Q, not closing the window); menu-bar and always-open apps keep the old
+build until then. macOS updates follow a root-owned policy that agents never
+change; a background OS-update download is a known stall trigger on a Mac
+short of memory.
 [Homebrew manpage](https://docs.brew.sh/Manpage.html)
 
 ## Workstation state
@@ -103,6 +110,10 @@ once. A tree made entirely of clones of itself can report near-zero private
 bytes even though deleting every copy eventually frees one shared allocation;
 confirm the actual reclaim with `df`.
 
+`vm.swapusage` used/total reads 90% or more on a calm Mac because swap files
+grow on demand, and `memory_pressure -Q` can report free memory while GiB are
+swapped. Judge absolute swap against RAM and the paging sample instead.
+
 ## Account for disk space
 
 Start with `df -h "$HOME"` and list APFS snapshots with
@@ -116,10 +127,30 @@ operation. Open-but-unlinked files can retain blocks until the process exits.
 | Go build cache | `go env GOCACHE`, then `apfs-size` on that directory |
 | OrbStack | Check virtual disk use in the app and the Linux guest separately |
 | npm and pnpm | `npm config get cache`, `pnpm store path`, then size each directory |
-| Pending app or system updates | Check the app's update status and the APFS snapshot list |
+| Pending app or system updates | `softwareupdate --list --no-scan`, `tmutil listlocalsnapshots /`, and the APFS snapshot list |
+| Spotlight | Also `du -shx /.Spotlight-V100` as root; exclude source roots and caches in Search Privacy |
+
+Measurements are dated and go stale: an npm `_cacache` read 16 GB (2026-09)
+against a 3-4 GB estimate, and a `_npx` directory read 9.7 GB. Go build cache
+grows with the number of worktrees because paths enter action IDs. pnpm
+clones files on APFS, so `du` overcounts and a per-worktree
+`pnpm install --offline` is nearly free; never symlink `node_modules` between
+worktrees. A launchd job with an unowned stdout log can grow it to GBs. `du
+-sxh -- * .[!.]*` can silently omit entries; size directories explicitly.
+Count open-but-unlinked bytes with `lsof -nP +L1`, once per inode, and restart
+the holder to reclaim them. Read `diskutil apfs list` "Not Allocated" before
+and after each deletion. Run `go clean -cache` only when no Go build runs.
+Judge a repo as cold by its HEAD commit time or reflog, not `.git/index` mtime,
+which agents refresh; skip repos with extra worktrees or a process whose cwd is
+inside (`lsof -d cwd`).
 
 When archiving a cold checkout, include a manifest and validate a sample restore
-before reclaiming its checkout. Check the actual object store and local refs
+before reclaiming its checkout. Pack with a per-file `shasum -a 256` manifest
+and `tar | zstd -T0`, extract fully and run `shasum -c` before deleting the
+source, and leave a restore note. Do not recompress `.zst` files. For a restic
+copy, run `restic check --read-data`, diff snapshot paths and sizes against the
+tree, and drill a restore before deleting; `check` holds an exclusive lock, so
+list with `--no-lock`. Check the actual object store and local refs
 before assuming a Git remote or restic snapshot contains every branch.
 
 ## Check what actually runs
