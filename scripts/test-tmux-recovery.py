@@ -9,12 +9,25 @@ import subprocess
 import sys
 import tempfile
 import time
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 repo = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("recovery", repo / "scripts/tmux-recovery.py")
 r = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(r)
+read_memory = r.resume_memory
+normal_memory = {"pressure": "normal", "swap_used_gib": 0.0}
+r.resume_memory = lambda: normal_memory
+
+for line, pressure, expected in (
+    ("total = 18432.00M  used = 17431.00M  free = 1001.00M  (encrypted)", "2", 17431 / 1024),
+    ("total = 0.00M  used = 0.00M  free = 0.00M", "1", 0),
+):
+    with patch.object(r.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, f"{line}\n{pressure}\n", "")):
+        assert read_memory()["swap_used_gib"] == expected
+with patch.object(r.subprocess, "run", side_effect=OSError):
+    assert read_memory() == {"pressure": "unknown", "swap_used_gib": None}
 
 with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
     root = Path(tmp).resolve()
@@ -30,7 +43,10 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
         raise AssertionError("unsafe operation was accepted")
     try:
         subprocess.run(["tmux", "-L", socket, "-f", "/dev/null", "new-session", "-d", "-s", "project one", "-c", str(root),
-                        "-x", "180", "-y", "70", "sleep", "120"], env=dict(os.environ, HOME=str(root), XDG_CONFIG_HOME=str(root / "config"), XDG_DATA_HOME=str(root / "data"), XDG_CACHE_HOME=str(root / "cache")), check=True)
+                        "-x", "180", "-y", "70", "sleep", "120"],
+                       env=dict(os.environ, HOME=str(root), HISTFILE=os.devnull, XDG_CONFIG_HOME=str(root / "config"),
+                                XDG_DATA_HOME=str(root / "data"), XDG_CACHE_HOME=str(root / "cache"),
+                                XDG_STATE_HOME=str(root / "state-home")), check=True)
         tmux("set-option", "-g", "default-shell", "/bin/bash")
         tmux("set-option", "-g", "automatic-rename", "off")
         tmux("move-window", "-s", "project one:0", "-t", "project one:3")
@@ -247,11 +263,48 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
         assert custom.field(unmarked, "pane_start_command").endswith(" _park")
         custom_rows = custom.panes
         custom.panes = lambda *fields: [row for row in custom_rows(*fields) if row["pane_id"] == unmarked]
+        tmux("set-option", "-p", "-t", unmarked, "@hibernated", "1")
+        assert custom.resume(everything=True, delay=0)["skipped"] == [{"pane": unmarked, "reason": "hibernated"}]
+        tmux("set-option", "-pu", "-t", unmarked, "@hibernated")
         assert custom.resume(everything=True, delay=0)["shells"] == [unmarked]
         assert custom.field(unmarked, "pane_current_path") == str(workdir)
         assert custom.field(unmarked, "pane_start_command").endswith(" -l")
         assert not custom.resume(everything=True, delay=0)["shells"]
         custom.panes = custom_rows
+
+        assert all(custom.restore(moved, apply=True, prefix=p)["restored"] for p in ("budget-a-", "budget-b-"))
+        batch = [custom.field(f"budget-{suffix}-project one:3", "pane_id") for suffix in ("a", "b")]
+        for pane in batch:
+            tmux("set-option", "-pu", "-t", pane, r.RESUME)
+        custom.panes = lambda *fields: [row for row in custom_rows(*fields) if row["pane_id"] in batch]
+        warning = {"pressure": "warn", "swap_used_gib": 17.0}
+        with patch.object(r, "resume_memory", return_value=warning):
+            report = custom.resume(everything=True, delay=0)
+            assert not report["shells"] and {item["pane"] for item in report["deferred"]} == set(batch)
+            assert "pressure=warn" in report["deferred"][0]["reason"]
+            report = custom.resume(everything=True, delay=0, max_panes=1, ignore_memory=True)
+        assert len(report["shells"]) == 1 and report["deferred"][0]["reason"] == "batch cap"
+        assert len(custom.resume(everything=True, delay=0, max_panes=1)["shells"]) == 1
+        custom.panes = custom_rows
+
+        fake_probe = root / "probe"
+        fake_probe.mkdir()
+        sysctl = fake_probe / "sysctl"
+        sysctl.write_text("#!/bin/sh\nprintf 'used = 17.00G\\n2\\n'\n")
+        sysctl.chmod(0o700)
+        cli_env = dict(os.environ, PATH=f"{fake_probe}:{os.environ['PATH']}")
+        resume_cli = [sys.executable, str(repo / "scripts/tmux-recovery.py"), "--socket", socket,
+                      "--output-directory", str(state), "resume"]
+        gated = subprocess.run([*resume_cli, "--all", "--delay", "0"], env=cli_env, capture_output=True, text=True)
+        assert gated.returncode == 1 and json.loads(gated.stdout)["deferred"]
+        assert "pressure': 'warn'" in (state / "recovery.log").read_text()
+        assert subprocess.run([*resume_cli, "--pane", "%999999"], env=cli_env, capture_output=True).returncode == 1
+        # An explicit target is independent of pressure and removes its hold marker.
+        tmux("set-option", "-p", "-t", parked_pane, "@hibernated", "1")
+        resumed = subprocess.run([*resume_cli[:2], "--adapters", str(adapter), *resume_cli[2:],
+                                  "--pane", parked_pane], env=cli_env, capture_output=True, text=True, check=True)
+        assert json.loads(resumed.stdout)["started"] == [parked_pane]
+        assert not tmux("show-option", "-pqv", "-t", parked_pane, "@hibernated")
         # A parked pane whose server is too busy to answer still gets a shell instead of a traceback.
         login = root / "login-shell"
         login.write_text(f"#!/bin/sh\necho \"$1\" > {shlex.quote(str(root / 'parked-shell'))}\n")
@@ -323,8 +376,10 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
                                                            env=dict(env, PATH=f"{fakebin}:{os.environ['PATH']}"), text=True, check=True)
         option = lambda name: tmux("show-option", "-pqv", "-t", p1, name)
         tmux("set-option", "-p", "-t", p1, "@codex_sid", "stale-1")
+        tmux("set-option", "-p", "-t", p1, "@hibernated", "1")
         hook("gemini", "start", "gemini-1")
         assert (option("@gemini_sid"), option("@codex_sid"), option(r.RESUME)) == ("gemini-1", "", "gemini gemini-1")
+        assert not option("@hibernated")
         hook("gemini", "end", "gemini-1")
         # This hook's parent is the test runner, outside the pane process tree.
         assert (option("@gemini_sid"), option(r.RESUME)) == ("gemini-1", "gemini gemini-1")
@@ -341,6 +396,20 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
             time.sleep(0.02)
         assert [tmux("show-option", "-pqv", "-t", ending, name) for name in ("@gemini_sid", r.RESUME)] == ["", ""]
         tmux("kill-pane", "-t", ending)
+        go.unlink()
+        held = tmux("new-window", "-d", "-t", "project one:13", "-e", f"PATH={fakebin}:{os.environ['PATH']}",
+                    "-P", "-F", "#{pane_id}", "sh", "-c", ending_hook)
+        tmux("set-option", "-w", "-t", held, "remain-on-exit", "on")
+        for name, value in (("@gemini_sid", "gemini-2"), (r.RESUME, "gemini gemini-2"), ("@hibernated", "1")):
+            tmux("set-option", "-p", "-t", held, name, value)
+        go.touch()
+        for _ in range(200):
+            if engine.field(held, "pane_dead") == "1": break
+            time.sleep(0.02)
+        assert engine.field(held, "pane_dead") == "1"
+        assert [tmux("show-option", "-pqv", "-t", held, name) for name in ("@gemini_sid", r.RESUME)] == [
+            "gemini-2", "gemini gemini-2"]
+        tmux("kill-pane", "-t", held)
         # Closing a dead pane records where it started, so reopening does not land in ~.
         closing = tmux("new-window", "-d", "-t", "project one:12", "-c", workdir, "-P", "-F", "#{pane_id}", "sleep", "0.2")
         tmux("set-option", "-w", "-t", closing, "remain-on-exit", "on")

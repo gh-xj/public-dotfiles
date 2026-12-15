@@ -11,7 +11,7 @@ One principle: a bad pane, session or directory never costs the rest.
 ```sh
 tmux-recovery checkpoint-all                  # or: checkpoint --session NAME
 tmux-recovery restore FILE [--apply] [--prefix recovered-]
-tmux-recovery resume [--all] [--delay 5]      # start recorded agents/editors
+tmux-recovery resume [--pane %N | --all [--max 10] [--delay 5]]
 tmux-recovery preflight [--bundle DIR]        # before a planned reboot
 tmux-recovery orphans                         # processes that outlived their pane
 tmux-recovery status                          # re-verify every stored checkpoint (exit 1 if corrupt)
@@ -52,13 +52,20 @@ and resume target. Existing clients are never selected or switched, partial
 sessions stay for inspection, and **nothing is started**: panes show a parked
 prompt (Enter starts the default shell).
 
-`resume` is the only thing that starts programs: in the current pane, or with
-`--all` every pane staggered by `--delay` seconds so a reboot does not recreate
-the overload. Parked or dead panes start a login shell in their original
+`resume` starts programs in the current pane or the exact pane specified by
+`--pane`. Parked or dead panes start a login shell in their original
 directory. Agents resume through their adapter and documents open with
 `nvim -- <path>`. When either exits, the login shell stays open. With `--all`,
 parked or dead panes without a recording start a shell and appear in `shells`.
 Busy panes are skipped. Failed starts are listed and return exit 1.
+
+Bulk resume staggers attempts by `--delay` and tries at most `--max` panes.
+Before each attempt it checks for normal memory pressure and swap below
+`--max-swap-gib` (8 GiB by default). The report lists deferred panes and
+returns exit 1 when the cap, pressure, or an unreadable probe blocks a start.
+`--ignore-memory` overrides the probe for the invocation and is recorded in
+`recovery.log`. Bulk resume skips panes held with `@hibernated`. An explicit
+single-pane resume can wake a held pane and clears the marker after dispatch.
 
 `preflight` reads Claude Code's own session state when available and falls back
 to the 5% process-tree CPU heuristic for other providers. It exits nonzero for

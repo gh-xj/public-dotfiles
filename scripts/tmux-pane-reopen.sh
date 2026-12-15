@@ -49,7 +49,7 @@ reopen)
     if [[ ${create[0]} == split-window ]]; then tmux select-layout -t "$pane" -E; fi
     if [[ -n "$target" ]]; then # RESUME_ENGINE (Nix-prepended) validates and applies the shared adapters
         tmux set -p -t "$pane" @resume_target "$target"
-        TMUX_PANE=$pane "${RESUME_ENGINE[@]}" resume >/dev/null || tmux display -c "$client" "agent resume failed: $target"
+        "${RESUME_ENGINE[@]}" resume --pane "$pane" >/dev/null || tmux display -c "$client" "agent resume failed: $target"
     fi
     tmux switch-client -c "$client" -t "$pane"
     ;;

@@ -39,6 +39,8 @@ def main():
             return  # A late hook must not clear a newer session in this pane.
         if not belongs_to_pane(pane, os.getppid()):
             return  # The same UUID can have a newer process generation, too.
+        if subprocess.check_output(["tmux", "show-option", "-pqv", "-t", pane, "@hibernated"], text=True).strip():
+            return  # A deliberate stop preserves its recovery target.
         subprocess.run(["agent-pane-title", "clear"], check=True)
         subprocess.run(["tmux", "set-option", "-pu", "-t", pane, "@" + provider + "_sid"], check=True)
         target = subprocess.check_output(["tmux", "show-option", "-pqv", "-t", pane, "@resume_target"], text=True).strip()
@@ -47,7 +49,7 @@ def main():
         return
     # A new session must not inherit any previous provider's ids.
     listed = subprocess.check_output(["tmux", "show-options", "-p", "-t", pane], text=True)
-    for option in re.findall(r"^(@[a-z][a-z0-9_]*_sid)\b", listed, re.M):
+    for option in re.findall(r"^(@hibernated|@[a-z][a-z0-9_]*_sid)\b", listed, re.M):
         subprocess.run(["tmux", "set-option", "-pu", "-t", pane, option], check=True)
     sid = data.get("session_id", "")
     if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", sid):

@@ -9,6 +9,7 @@ import fcntl
 import glob
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -35,6 +36,22 @@ BUILTINS = {
 
 class RecoveryError(ValueError):
     """Public, actionable validation messages without private checkpoint data."""
+
+
+def resume_memory():
+    state = {"pressure": "unknown", "swap_used_gib": None}
+    try:
+        result = subprocess.run(["sysctl", "-n", "vm.swapusage", "kern.memorystatus_vm_pressure_level"],
+                                capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return state
+    lines = result.stdout.splitlines()
+    if not result.returncode and len(lines) == 2:
+        state["pressure"] = {"1": "normal", "2": "warn", "4": "critical"}.get(lines[1].strip(), "unknown")
+        used = re.search(r"\bused\s*=\s*(\d+(?:\.\d+)?)\s*([KMG])\b", lines[0], re.I)
+        if used:
+            state["swap_used_gib"] = float(used[1]) / {"K": 1024 ** 2, "M": 1024, "G": 1}[used[2].upper()]
+    return state
 
 
 def text(value, maximum=4096):
@@ -527,14 +544,19 @@ class Engine:
             time.sleep(0.05)
         return False
 
-    def resume(self, everything=False, delay=5.0, current=None):
+    def resume(self, everything=False, delay=5.0, current=None, max_panes=10, max_swap_gib=8.0, ignore_memory=False):
         """Start shells in parked panes and replay only declared adapter or editor commands."""
         rows = self.panes("pane_id", "pane_pid", "pane_dead", "pane_current_command", "pane_start_command", "pane_current_path",
-                          "pane_start_path", RESUME, DOCUMENT)
-        started, shells, skipped, failed = [], [], [], []
+                          "pane_start_path", RESUME, DOCUMENT, "@hibernated")
+        started, shells, skipped, failed, deferred = [], [], [], [], []
+        attempts, deferred_reason = 0, None
+        memory = None if everything else resume_memory()
         for row in rows:
             pane = row["pane_id"]
             if not (everything or pane == current):
+                continue
+            if everything and row["@hibernated"]:
+                skipped.append({"pane": pane, "reason": "hibernated"})
                 continue
             # A dead pane ignores typed keys and has no current path, so it is respawned like a parked one.
             at_shell = row["pane_current_command"].lstrip("-") in SHELLS
@@ -557,8 +579,21 @@ class Engine:
             else:
                 skipped.append({"pane": pane, "reason": "no usable adapter"})
                 continue
-            if (started or shells) and everything:
-                time.sleep(delay)
+            if everything:
+                if attempts >= max_panes:
+                    deferred_reason = "batch cap"
+                if deferred_reason is None:
+                    if attempts:
+                        time.sleep(delay)
+                    memory = resume_memory()
+                    used = memory["swap_used_gib"]
+                    if not ignore_memory and (memory["pressure"] != "normal" or used is None or used >= max_swap_gib):
+                        swap = "unknown" if used is None else f"{used:.2f} GiB"
+                        deferred_reason = f"memory: pressure={memory['pressure']} swap_used={swap}"
+                if deferred_reason is not None:
+                    deferred.append({"pane": pane, "reason": deferred_reason})
+                    continue
+            attempts += 1
             try:
                 if respawn:
                     if parked:
@@ -578,11 +613,14 @@ class Engine:
                 if argv:
                     self.tmux("send-keys", "-t", pane, "-l", shlex.join(argv))
                     self.tmux("send-keys", "-t", pane, "Enter")
+                    if row["@hibernated"]:
+                        self.tmux("set-option", "-pu", "-t", pane, "@hibernated")
             except RecoveryError:  # e.g. the pane closed after listing; the rest still start
                 failed.append({"pane": pane, "reason": "tmux operation failed"})
                 continue
             (shells if shell_only else started).append(pane)
-        return {"started": started, "shells": shells, "skipped": skipped, "failed": failed}
+        return {"started": started, "shells": shells, "skipped": skipped, "failed": failed,
+                "deferred": deferred, "memory": memory}
 
     def preflight(self, bundle=None):
         """Before a reboot: fail closed on active agents and unsaved or blocked editors."""
@@ -658,8 +696,13 @@ def main():
     restore.add_argument("--apply", action="store_true")
     restore.add_argument("--prefix", default="")
     again = sub.add_parser("resume", help="start recorded agents/editors in idle panes: this pane, or --all staggered")
-    again.add_argument("--all", action="store_true")
+    target = again.add_mutually_exclusive_group()
+    target.add_argument("--all", action="store_true")
+    target.add_argument("--pane", help="resume one pane by its exact %%N ID")
     again.add_argument("--delay", type=float, default=5.0)
+    again.add_argument("--max", type=int, dest="max_panes", help="bulk start cap (default: 10)")
+    again.add_argument("--max-swap-gib", type=float, help="bulk swap limit (default: 8 GiB)")
+    again.add_argument("--ignore-memory", action="store_true", help="override bulk memory gate for this invocation")
     ahead = sub.add_parser("preflight", help="before a reboot: busy agents, unsaved or blocked editors; exit 1 if any")
     ahead.add_argument("--bundle", type=Path, help="also write a small lag-evidence file into this directory")
     sub.add_parser("status", help="verify stored checkpoints; exit 1 if any is corrupt")
@@ -674,8 +717,23 @@ def main():
             result = engine.restore(read_record(args.file)["payload"], args.apply, args.prefix)
             failed = bool(result["failed"])
         elif args.command == "resume":
-            result = engine.resume(args.all, args.delay, os.getenv("TMUX_PANE"))
-            failed = bool(result["failed"])
+            if args.pane is not None and (
+                not re.fullmatch(r"%[0-9]+", args.pane) or engine.field(args.pane, "pane_id") != args.pane
+            ):
+                raise RecoveryError("requested pane does not exist or is not an exact %N ID")
+            if not args.all and (args.max_panes is not None or args.max_swap_gib is not None or args.ignore_memory):
+                raise RecoveryError("--max, --max-swap-gib and --ignore-memory require --all")
+            max_panes = 10 if args.max_panes is None else args.max_panes
+            max_swap = 8.0 if args.max_swap_gib is None else args.max_swap_gib
+            if max_panes < 1 or not (math.isfinite(max_swap) and max_swap > 0 and math.isfinite(args.delay) and args.delay >= 0):
+                raise RecoveryError("invalid bulk limit or delay")
+            result = engine.resume(args.all, args.delay, args.pane or os.getenv("TMUX_PANE"),
+                                   max_panes, max_swap, args.ignore_memory)
+            if args.all:
+                args.output_directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+                log_run(args.output_directory, f"resume started={len(result['started'])} shells={len(result['shells'])} "
+                        f"deferred={len(result['deferred'])} memory={result['memory']} override={args.ignore_memory}")
+            failed = bool(result["failed"] or result["deferred"])
         elif args.command == "preflight":
             result = engine.preflight(args.bundle)
             failed = any(result[key] for key in ("agents_mid_task", "editors_unsaved", "editors_unresponsive"))
