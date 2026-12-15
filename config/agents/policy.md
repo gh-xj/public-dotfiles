@@ -8,7 +8,7 @@
 
 ## Pane Identity
 
-Never rename a tmux window for agent identity. Once intent is clear, Codex runs `agent-pane-title set "Codex · <short task name>"` and updates it only when scope changes.
+Never rename a Rex window or tab for agent identity. Once intent is clear, Codex runs `agent-pane-title set "Codex · <short task name>"`, which renames its Rex block, and updates it only when scope changes.
 
 ## Epistemic Discipline
 
@@ -25,8 +25,8 @@ Say `[UNKNOWN]` early when evidence is missing. Separate current state from hist
 - Durable outputs: write anything xj may reuse (drafts, translations, prefilled forms, research conclusions, handoffs) into the owning repo when you create it. Session scratchpads hold disposable intermediates only.
 - Preserve test, lint, and check exit codes. Use `set -o pipefail` before piping a gate into a filter, or save the output and read it after recording the exit code.
 - Time promises: say "I will check again at X" only after scheduling it in-session (cron or wakeup). Otherwise say that xj needs to prompt you.
-- Other sessions: when ListAgents/SendMessage are available, message other local agent sessions with them. Do not type into another pane with `tmux send-keys`.
-- When asked to resume one tmux session, target its exact pane. Keep the memory gate active for bulk resume unless the user explicitly requests an override.
+- Other sessions: when ListAgents/SendMessage are available, message other local agent sessions with them. Do not type into another block with `rex send`.
+- When asked to resume one Rex session/block, target its exact block. Keep the memory gate active for bulk resume unless the user explicitly requests an override.
 - Human gates: on public lookup sites you may accept cookie or terms banners and enter xj's or family members' contact details into read-only lookup forms; do not persist those details. In logged-in portals, read-only navigation needs no confirmation. Still human-only: CAPTCHA, passwords and 2FA, signing or consenting to legal or financial documents, payments, and sending messages as xj.
 - zsh: never assign `path`, `status`, `pipestatus`, `prompt` or `argv` (lowercase `path` replaces `PATH`); write `${name}:ref`, not `$name:ref`; arrays are 1-indexed.
 - Status line: `ctx left N%` is the remaining context window, not usage.

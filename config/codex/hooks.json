@@ -5,21 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-workmux-status working"
-          },
-          {
-            "type": "command",
             "command": "agent-guard prompt"
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "agent-workmux-status waiting"
           }
         ]
       }
@@ -39,21 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-workmux-status resume"
-          },
-          {
-            "type": "command",
             "command": "agent-guard post-edit"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "agent-workmux-status done"
           }
         ]
       }

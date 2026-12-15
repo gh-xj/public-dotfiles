@@ -1,10 +1,8 @@
-# Invoked by task check with the generated zsh and tmux on PATH.
+# Invoked by task check with the generated zsh on PATH.
 set -e
 fixture=$(mktemp -d)
 export HOME="$fixture/home" ZDOTDIR="$fixture/home" XDG_RUNTIME_DIR="$fixture/run"
-export TMUX="$fixture/tmux.sock,0,0"
-unset TMUX_PANE
-trap 'tmux kill-server 2>/dev/null || true; rm -rf -- "$fixture"' EXIT
+trap 'rm -rf -- "$fixture"' EXIT
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$fixture/functions" "$fixture/bin"
 
 cp .zshenv "$ZDOTDIR/"
@@ -45,32 +43,4 @@ init
 
 sed -n '/^    _clear_agent_pane_label() {/,/^    }/p' .zsh/bootstrap.zsh > "$fixture/pane.zsh"
 source "$fixture/pane.zsh"
-cat > "$fixture/bin/agent-pane-title" <<'EOF'
-#!/bin/sh
-exec python3 "$DOTFILES_TITLE_SCRIPT" "$@"
-EOF
-chmod +x "$fixture/bin/agent-pane-title"
-export DOTFILES_TITLE_SCRIPT="$PWD/scripts/agent-pane-title.py"
-export PATH="$fixture/bin:$PATH"
-tmux -f /dev/null new-session -d -s test 'sleep 60'
-TMUX_PANE=$(tmux display-message -p -t test: '#{pane_id}')
-export TMUX_PANE
-tmux select-pane -t "$TMUX_PANE" -T native
-
-_clear_agent_pane_label
-[[ ! -e "$XDG_RUNTIME_DIR/agent-pane-title" ]]
-tmux set-option -p -t "$TMUX_PANE" @codex_sid fixture
-tmux set-option -p -t "$TMUX_PANE" @unrelated keep
-_clear_agent_pane_label
-[[ -z "$(tmux show-options -pqv -t "$TMUX_PANE" @codex_sid)" ]]
-[[ ! -e "$XDG_RUNTIME_DIR/agent-pane-title" ]]
-
-agent-pane-title set 'Agent fixture'
-[[ "$(tmux display-message -p -t "$TMUX_PANE" '#{pane_title}')" == 'Agent fixture' ]]
-tmux set-option -p -t "$TMUX_PANE" @claude_sid fixture
-_clear_agent_pane_label
-[[ -z "$(tmux show-options -pqv -t "$TMUX_PANE" @agent_label)" ]]
-[[ -z "$(tmux show-options -pqv -t "$TMUX_PANE" @claude_sid)" ]]
-[[ "$(tmux show-options -pqv -t "$TMUX_PANE" @unrelated)" == keep ]]
-[[ "$(tmux display-message -p -t "$TMUX_PANE" '#{pane_title}')" == native ]]
-print 'zsh completion audit and tmux pane cleanup fixtures passed'
+print 'zsh completion audit fixtures passed'

@@ -3,19 +3,14 @@
 let
   cfg = config.xj.publicDotfiles.agents.hooks;
   inherit (publicDotfilesDelivery) mkRepoFile mkMergedSettingsActivation;
-  status = pkgs.writeShellApplication {
-    name = "agent-workmux-status";
-    runtimeInputs = [ (pkgs.callPackage ../../../packages/workmux.nix { }) ];
-    text = builtins.readFile ../../../scripts/agent-workmux-status.sh;
-  };
   paneTitle = pkgs.writeShellApplication {
     name = "agent-pane-title";
-    runtimeInputs = [ pkgs.python3 (import ../../../packages/tmux.nix pkgs) ];
+    runtimeInputs = [ pkgs.python3 ];
     text = ''exec python3 ${../../../scripts/agent-pane-title.py} "$@"'';
   };
   session = pkgs.writeShellApplication {
     name = "agent-session";
-    runtimeInputs = [ pkgs.python3 (import ../../../packages/tmux.nix pkgs) pkgs.git paneTitle ];
+    runtimeInputs = [ pkgs.python3 pkgs.git paneTitle ];
     text = ''exec python3 ${../../../scripts/agent-session.py} "$@"'';
   };
 in
@@ -25,12 +20,11 @@ in
       ".claude/statusline-command.sh" = mkRepoFile ".claude/statusline-command.sh";
       ".local/bin/agent-pane-title".source = "${paneTitle}/bin/agent-pane-title";
       ".local/bin/agent-session".source = "${session}/bin/agent-session";
-      ".local/bin/agent-workmux-status".source = "${status}/bin/agent-workmux-status";
       # Out-of-store: edits to scripts/agent-guard.py apply without a switch.
       ".local/bin/agent-guard" = mkRepoFile "scripts/agent-guard.py";
       ".local/bin/agent-job" = mkRepoFile "scripts/agent-job.py";
     };
-    home.packages = [ paneTitle session status ];
+    home.packages = [ paneTitle session ];
     home.activation.mergeCodexHooks = lib.mkIf config.xj.publicDotfiles.agents.codexHooks.seed.enable (mkMergedSettingsActivation {
       target = "${config.home.homeDirectory}/.codex/hooks.json";
       targetDir = "${config.home.homeDirectory}/.codex";

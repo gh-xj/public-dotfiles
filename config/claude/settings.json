@@ -43,31 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-workmux-status working"
-          },
-          {
-            "type": "command",
             "command": "agent-guard prompt"
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "agent-workmux-status waiting"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "agent-workmux-status done"
           }
         ]
       }
@@ -92,16 +68,6 @@
           {
             "type": "command",
             "command": "agent-session claude end"
-          }
-        ]
-      }
-    ],
-    "PostToolBatch": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "agent-workmux-status resume"
           }
         ]
       }

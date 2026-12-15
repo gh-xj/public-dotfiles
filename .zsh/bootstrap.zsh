@@ -330,17 +330,6 @@ setup_plugins() {
         print -Pn "\e]2;%~\a"
     }
 
-    _ghostty_tmux_passthrough_osc() {
-        [[ -n "$TMUX" && -n "${GHOSTTY_RESOURCES_DIR:-}" ]] || return 0
-
-        local payload="$1"
-        if [[ -n "${_ghostty_fd:-}" ]]; then
-            builtin print -rnu "$_ghostty_fd" -- $'\ePtmux;\e\e]'"${payload}"$'\a\e\\'
-        else
-            builtin print -rn -- $'\ePtmux;\e\e]'"${payload}"$'\a\e\\'
-        fi
-    }
-
     nt() {
         local min_seconds=5
         local start="${EPOCHSECONDS:-0}"
@@ -350,7 +339,7 @@ setup_plugins() {
         local cmd_status=$?
         local elapsed=$(( ${EPOCHSECONDS:-0} - start ))
 
-        if [[ -n "$TMUX" && -n "${GHOSTTY_RESOURCES_DIR:-}" && $elapsed -ge $min_seconds ]]; then
+        if [[ -t 1 && $elapsed -ge $min_seconds ]]; then
             local summary="${cmd_text//$'\n'/ }"
             summary="${summary//$'\r'/ }"
             summary="${summary//$'\t'/ }"
@@ -361,7 +350,7 @@ setup_plugins() {
 
             local body="done (${elapsed}s)"
             (( cmd_status == 0 )) || body="failed (${elapsed}s, exit ${cmd_status})"
-            _ghostty_tmux_passthrough_osc "9;${summary} ${body}"
+            builtin print -rn -- $'\e]9;'"${summary} ${body}"$'\a'
         fi
 
         return $cmd_status
@@ -369,19 +358,6 @@ setup_plugins() {
 
     autoload -Uz add-zsh-hook
     add-zsh-hook precmd _set_terminal_title
-    _clear_agent_pane_label() {
-        [[ -n "$TMUX_PANE" ]] && (( $+commands[agent-pane-title] )) || return 0
-        local -a pane_options
-        pane_options=("${(@f)$(tmux show-options -p -t "$TMUX_PANE" 2>/dev/null)}") || return 0
-        if (( ${#${(M)pane_options:#@agent_label *}} )); then
-            agent-pane-title clear 2>/dev/null || true
-        fi
-        local option
-        for option in ${${(M)pane_options:#@*_sid *}%% *}; do
-            tmux set-option -pu -t "$TMUX_PANE" "$option" 2>/dev/null
-        done
-    }
-    add-zsh-hook precmd _clear_agent_pane_label
 }
 
 #
