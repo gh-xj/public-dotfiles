@@ -30,7 +30,11 @@ def die(msg):
 
 
 def rex(*args, check=True):
-    r = subprocess.run(["rex", *args], capture_output=True, text=True)
+    env = dict(os.environ)
+    if env.get("LANE_SESSION"):  # a named session wins over the caller's own block
+        env.pop("REX_BLOCK", None)
+        env["REX_SESSION"] = env["LANE_SESSION"]
+    r = subprocess.run(["rex", *args], capture_output=True, text=True, env=env)
     if check and r.returncode:
         die("rex %s failed: %s" % (args[0], r.stderr.strip()))
     return r.stdout
@@ -52,7 +56,8 @@ def own_block():
 
 
 def own_session():
-    return rex_json("whoami", "--json").get("session_id") or die("cannot tell which Rex session this is")
+    # LANE_SESSION lets one hub open a hub in another Rex session; everything else stays in one's own.
+    return os.getenv("LANE_SESSION") or rex_json("whoami", "--json").get("session_id") or die("cannot tell which Rex session this is")
 
 
 # ---- state: one small file, pruned to live blocks --------------------------------

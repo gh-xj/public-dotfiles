@@ -30,6 +30,13 @@ only, and nothing else depends on it.
   the rule, branch and worktree removed). Waiting on approval is not delivered. Never close a pane the user worked
   in, or close editors or other work sharing a window, without asking. Use `lane done` to queue a delivered lane,
   `lane keep` to exempt one, and `lane recall` to get one list; ask the owner once which of its rows may close.
+- Converging lanes: when asked to propose convergence, SendMessage each of your own lanes one self-contained
+  question (who you are, "do not start new work, your permissions are unchanged") asking for at most five lines:
+  state (delivered, in progress, blocked, waiting on the user), what remains, and one of close, merge into <lane>,
+  stay. A lane that does not answer within a turn is reported as silent, not guessed. Write the proposal to
+  `~/.local/state/lane/proposals/<rex session>.md` (one row per lane: state, recommendation, evidence) and send the
+  owner one summary. Propose only: `lane close` still waits for the owner's answer, and two lanes merge by the
+  receiving lane's own decision.
 - `lane resume <name>` reopens a closed lane from its transcript, in its original project directory (a missing one
   is reported, with the fallback used).
 - One lane, one job: a new topic is a new lane. Filter big logs with a script and read only the slice you need.
