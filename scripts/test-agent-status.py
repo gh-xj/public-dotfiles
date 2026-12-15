@@ -8,6 +8,8 @@ import tempfile
 repo = Path(__file__).resolve().parent.parent
 claude = json.loads((repo / "config/claude/settings.json").read_text())
 assert "refreshInterval" not in claude["statusLine"]
+assert {"Edit(//**/.env)", "Edit(//**/.env.local)", "Edit(//**/*.pem)", "Edit(//**/*.key)",
+        "Edit(//**/secrets/**)"} <= set(claude["permissions"]["deny"])
 codex = json.loads((repo / "config/codex/hooks.json").read_text())
 assert not any(
     "agent-workmux-status" in h["command"]

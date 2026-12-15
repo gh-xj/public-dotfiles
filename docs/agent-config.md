@@ -55,6 +55,9 @@ it in the repo instead. Doctor's `settings_merge` names pending keys. Hooks call
 The statusline synchronizes documented Claude names into pane labels; see
 `docs/ghostty-tmux.md`.
 
+Claude's native edit-deny rules protect `.env`, `.env.local`, key and PEM
+files, and files under `secrets/`. Use `.env.example` for shared templates.
+
 In non-interactive `zsh -c` tool commands, the Claude or Codex environment
 marker lets unmatched globs and words starting with `=` pass as literals.
 Interactive shells and script files keep their usual zsh options.

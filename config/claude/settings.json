@@ -19,7 +19,12 @@
       "Bash(rg --pre*)",
       "Bash(rg * --pre*)",
       "Bash(gws calendar * -o*)",
-      "Bash(gws calendar * --output*)"
+      "Bash(gws calendar * --output*)",
+      "Edit(//**/.env)",
+      "Edit(//**/.env.local)",
+      "Edit(//**/*.pem)",
+      "Edit(//**/*.key)",
+      "Edit(//**/secrets/**)"
     ],
     "defaultMode": "bypassPermissions"
   },
