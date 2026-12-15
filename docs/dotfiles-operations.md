@@ -42,6 +42,16 @@ overlay declares its apps as `# setapp "Name"` comments. Rebuilds do not update 
 dependency updates are a separate reviewed change. The configured owner retains
 responsibility for its host selection and private data.
 
+## Package and app updates
+
+Update Nix packages and mise tools through reviewed pin changes. Homebrew
+formulae and casks without their own updater are upgraded by the operator.
+Self-updating apps often finish installing after a full quit. Read
+`CFBundleShortVersionString` from the app's `Contents/Info.plist` when its
+installed version differs from the Brewfile receipt. Use the app's updater
+first, with a targeted Homebrew upgrade available for repair.
+[Homebrew manpage](https://docs.brew.sh/Manpage.html)
+
 ## Workstation state
 
 `encryptedMirrors.<name>` (`repository`, `remote`, `gpgKey` from downstream)
@@ -89,12 +99,36 @@ once. A tree made entirely of clones of itself can report near-zero private
 bytes even though deleting every copy eventually frees one shared allocation;
 confirm the actual reclaim with `df`.
 
+## Account for disk space
+
+Start with `df -h "$HOME"` and list APFS snapshots with
+`diskutil apfs listSnapshots /`. Compare space before and after a single
+operation. Open-but-unlinked files can retain blocks until the process exits.
+`lsof +L1` reports their owners.
+
+| Consumer | Read-only check |
+| --- | --- |
+| Spotlight | `mdutil -s /` and CPU use of indexing processes |
+| Go build cache | `go env GOCACHE`, then `apfs-size` on that directory |
+| OrbStack | Check virtual disk use in the app and the Linux guest separately |
+| npm and pnpm | `npm config get cache`, `pnpm store path`, then size each directory |
+| Pending app or system updates | Check the app's update status and the APFS snapshot list |
+
+When archiving a cold checkout, include a manifest and validate a sample restore
+before reclaiming its checkout. Check the actual object store and local refs
+before assuming a Git remote or restic snapshot contains every branch.
+
 ## Check what actually runs
 
 The active provider order is user-local tools, mise shims, the standalone Home
 Manager profile, Determinate Nix, Homebrew, then macOS. Login and non-login zsh
 use the same PATH; language runtimes do not leak in from ecosystem-specific
 global bin directories.
+
+When a gate starts failing after a tool upgrade, check `type -a TOOL` before
+debugging the source diff. Put project runtime pins in that project's mise
+file. On AC power, `caffeinate -s -w PID` can keep the Mac awake until an
+owned process exits.
 
 `doctor` compares the live home with its active generation, checks macOS and
 Brewfile drift with Homebrew auto-update disabled, and audits every command

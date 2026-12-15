@@ -99,7 +99,7 @@ by `unset`.
 ```bash
 cd ~/public-dotfiles
 task apps
-brew bundle check --file Brewfile --no-upgrade
+HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --file Brewfile --no-upgrade
 mise ls --current
 ```
 
@@ -116,6 +116,11 @@ path, run:
 mise trust ~/.config/mise/config.toml
 mise trust --show ~/.config/mise/config.toml
 ```
+
+When Homebrew reports a trust error, identify the exact formula or cask.
+`task doctor` uses installed keg receipts for command inventory and disables
+Homebrew auto-update. An installation dry run may still change trust state.
+[Homebrew trust options](https://docs.brew.sh/Manpage.html#trust-options-target)
 
 Expected: mise reports the file as trusted.
 

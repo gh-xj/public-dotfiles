@@ -33,6 +33,15 @@ Before using Git from a hook to inspect another checkout or create a fixture,
 clear the names listed by `git rev-parse --local-env-vars` in that subprocess.
 Give fixture commits their identity through command options or environment.
 
+Stashes and `git worktree prune` apply across the repository. For shared work,
+prefer a checkpoint commit on your own branch. Use absolute paths for
+`git -C … worktree add` because relative paths resolve against that checkout.
+An unmatched pathspec aborts the entire `git add`.
+
+A local `core.hooksPath` replaces the global Git hook path. Check its source
+with `git config --show-origin --get core.hooksPath`. In a linked worktree,
+`git rev-parse --git-path hooks` locates the normal hook directory.
+
 ## Before Commit
 
 1. Stage explicit paths only:

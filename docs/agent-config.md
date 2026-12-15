@@ -81,6 +81,22 @@ Org-neutral personal skills belong in a separate portable skills source that
 an owner installs (Decision 2026-10-08); this repo's skill budget stays for
 skills that operate this repo, so none are moved here.
 
+## Diagnose effective settings
+
+- Run `codex debug prompt-input "probe"` in a fresh shell to see loaded policy
+  and skills. Inspect a running session's turn context for its actual model,
+  effort and permissions. `codex debug models` shows the available catalog.
+- Long-lived agents and daemons retain the binary and PATH from startup.
+  Compare `type -a TOOL`, the running daemon's version, and `ps -o lstart=`
+  before retiring an old provider.
+- If a macOS binary dies at launch with exit 137, run `codesign --verify BIN`.
+  An invalid signature is one possible cause. Rebuild from the owning source
+  when the signature check fails.
+- Use a session's final cumulative token total or sum its per-turn deltas.
+  Adding successive cumulative totals counts the same tokens repeatedly.
+- An idle Claude pane can show an auto-generated prompt suggestion. Confirm
+  it came from the user before treating captured text as an instruction.
+
 ## What stays private
 
 Keep these in `private-config` or as live runtime state:

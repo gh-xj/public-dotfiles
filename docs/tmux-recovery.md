@@ -76,11 +76,25 @@ small `lag-*.txt` (uptime, memory pressure, vm_stat, swap, top processes).
 server and whose `TMUX_PANE` no longer exists; it only reports (busy ones are
 also noted in `recovery.log`), and killing stays with the human.
 
-## Trusted provider adapters
-
 `scans` reports the executable name, PID, elapsed time, and agent ancestry
 of long-running file searches. The pane ID appears when the process belongs
 to this tmux server. Give the PID and duration to the process owner.
+
+## Diagnose a stall
+
+1. Check `uptime`, `sysctl vm.swapusage` and `vm_stat -c 2 10`. The second
+   sample shows activity during the interval. Compare absolute swap use and
+   swap-outs to distinguish allocated swap from active paging.
+2. Use `tmux-recovery scans` for long searches and `tmux-recovery orphans` for
+   processes that outlived their panes. Check the PID, owner and elapsed time
+   before acting. A process name alone does not establish ownership.
+3. Run `tmux-recovery preflight --bundle DIR` to collect a local diagnostic
+   bundle. Resolve the reported unsaved buffers and active workloads first.
+4. For a planned reboot, run `checkpoint-all` after preflight is clear.
+   After restart, run `restore FILE` for a preview, then `restore FILE --apply`.
+   Resume a single pane by ID or use the memory gate and cap in `resume --all`.
+
+## Trusted provider adapters
 
 Built-ins use `claude --resume <id>` and `codex resume <id>`, without approval or
 sandbox bypass flags. `--adapters /path/to/adapters.json` or `.toml` loads a local

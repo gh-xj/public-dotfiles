@@ -87,6 +87,19 @@ Those commits are offered to the lead as patches, not re-described as prompts:
 they already carry the evidence, the regression assertions and the budget entry
 that a prompt would ask the lead to reconstruct.
 
+## Review an overlay update in a separate worktree
+
+Fetch the upstream branch with a bounded timeout. Compare the old base and
+the upstream tip with `git log --left-right` before selecting bridge commits
+for replay. Keep a recovery ref pointing to the existing overlay tip.
+
+Create a detached review worktree with `git worktree add --detach PATH REF`.
+Replay the selected bridge commits there and use `git range-diff` to check
+the resulting series. Run the overlay's check and preview the changed
+generation. Only a clean live checkout can move to the reviewed tip. Use a
+fast-forward if possible and coordinate a divergent branch move with its
+owner. Live links can expose conflict markers as soon as a checkout changes.
+
 ## Migration checklist
 
 1. Move the local host into the private flake; import the public module rather
