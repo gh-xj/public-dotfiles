@@ -99,8 +99,7 @@ vim.uv.new_timer():start(1000, 1000, vim.schedule_wrap(function()
   end
 end))
 
--- Theme follows the terminal: Nvim re-queries the background on Ghostty's
--- theme-change notification (DEC 2031) and 'background' flips here.
+-- The terminal's OSC 11 response updates 'background' through Neovim.
 autocmd("OptionSet", {
   group = augroup("theme"),
   pattern = "background",
@@ -109,3 +108,16 @@ autocmd("OptionSet", {
     if vim.g.colors_name ~= want then vim.cmd.colorscheme(want) end
   end,
 })
+
+-- Refresh after config load or focus if the initial response was unavailable.
+local function query_terminal_background()
+  if vim.api.nvim_ui_send and #vim.api.nvim_list_uis() > 0 then
+    vim.api.nvim_ui_send("\027]11;?\027\\")
+  end
+end
+
+autocmd({ "UIEnter", "FocusGained" }, {
+  group = augroup("terminal_background"),
+  callback = query_terminal_background,
+})
+query_terminal_background()

@@ -24,6 +24,9 @@ to valid RGBA. `task check` validates the Zed JSON and theme colors.
 
 ## Shared editing habits
 
+Neovim re-queries the terminal background on startup and focus. The terminal's
+response selects the matching light or dark theme.
+
 Neovim is LazyVim plus overrides. Leader is Space, localleader comma; leader
 keys follow LazyVim. Zed Vim defaults already match `gd`, `gD`, `gy`, `gI`,
 `gA`, `gh`, `g.`, `gs`, `gS`, `gl`, `gL`, `ga`, `]d`/`[d` and `]c`/`[c`.
