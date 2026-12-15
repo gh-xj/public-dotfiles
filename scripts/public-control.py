@@ -293,6 +293,22 @@ class Control:
         return {"revision": revision(head.stdout.strip()), "origin_main_revision": revision(main.stdout.strip()),
                 "dirty": bool(dirty.stdout.strip()) if dirty.returncode == 0 else None}
 
+    def public_checkout(self):
+        result = self.run(["git", "--no-optional-locks", "-C", self.repo, "status", "--porcelain=v1", "-z",
+                           "--untracked-files=all", "--", ".zshrc", ".zshenv", ".zprofile", ".bashrc", ".zsh", ".config"])
+        if result.returncode:
+            return {"state": "unavailable"}
+        changed, untracked = [], []
+        fields = iter(result.stdout.split("\0"))
+        for entry in fields:
+            if len(entry) < 4:
+                continue
+            status, path = entry[:2], entry[3:]
+            if any(code in status for code in "RC"):
+                next(fields, None)  # Porcelain -z emits the rename source as a separate field.
+            (untracked if status == "??" else changed).append(path)
+        return {"state": "drift" if changed or untracked else "clean", "changed": changed, "untracked": untracked}
+
     def mutable_targets(self):
         manifest = metadata(self.desired if self.desired and self.desired.exists() else self.active)
         declared = manifest.get("mutable_targets", list(MUTABLE))
@@ -373,7 +389,7 @@ class Control:
             report.update(programs=self.programs(), ghostty=self.ghostty(), tmux=self.tmux(), settings_merge=settings_merge(self.home, self.repo, self.mutable_targets()),
                           generated_links=link_health(self.home, self.active), mutable_link_migrations=self.detached(),
                           upstream_proposals=upstream_proposals(self.repo, self.overlay), jobs=job_outcomes(self.home),
-                          recovery=self.recovery())
+                          recovery=self.recovery(), public_checkout=self.public_checkout())
         return report
 
 

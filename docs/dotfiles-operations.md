@@ -111,6 +111,9 @@ and `home-manager`. The overlap must match the observed providers and order.
 Generation comparison reads generated output and uses the destination of
 out-of-store links as their identity. An unavailable or over-limit fingerprint
 leaves the comparison unknown and the live checks still run.
+The `public_checkout` report lists changed and untracked shell and app
+configuration paths. Local PATH additions belong in the machine's
+`private.zshenv`.
 
 After a package change, start a new shell or `rehash`; restart running programs
 that still hold old code. For app configuration, follow the plan's reload

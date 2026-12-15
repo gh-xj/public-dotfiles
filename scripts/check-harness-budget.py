@@ -2,14 +2,17 @@
 """Enforce small repository harness budgets."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 
 
 def tracked(repo):
-    result = subprocess.run(["git", "-C", str(repo), "ls-files", "-z"], capture_output=True)
+    result = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                            capture_output=True)
     if result.returncode == 0:
-        return [Path(item.decode()) for item in result.stdout.split(b"\0") if item]
+        paths = {Path(os.fsdecode(item)) for item in result.stdout.split(b"\0") if item}
+        return sorted(path for path in paths if (repo / path).exists() or (repo / path).is_symlink())
     return [path.relative_to(repo) for path in repo.rglob("*")
             if (path.is_file() or path.is_symlink()) and ".git" not in path.relative_to(repo).parts]
 
@@ -18,8 +21,10 @@ def line_count(repo, paths):
     total = 0
     for relative in paths:
         try:
-            total += len((repo / relative).read_text(errors="replace").splitlines())
-        except OSError:
+            path = (repo / relative).resolve(strict=True)
+            if path.is_relative_to(repo) and path.is_file():
+                total += len(path.read_text(errors="replace").splitlines())
+        except (OSError, RuntimeError):
             pass
     return total
 

@@ -8,15 +8,13 @@ usage() {
   cat <<'USAGE'
 Usage: verify-denylist.sh
 
-Scans tracked files and the staged index for identifiers listed in a private
-denylist. The denylist path comes from PUBLIC_DENYLIST_FILE, defaulting to
-"$HOME/private-config/security/public-denylist.txt". Other clones of this
-public repo will not have that file: this script then prints a skip notice
-and exits 0, so the check is a no-op for them.
+Scans Git-visible files and the staged index for identifiers from the file
+specified in PUBLIC_DENYLIST_FILE. If the variable is unset, the script
+prints a skip notice. If it is set, the file must contain active patterns.
 
 The denylist itself is never read into this script's source or committed
 here; only its runtime content is scanned against. On a match, only the
-offending file:line is reported -- never the matched line content or which
+offending file is reported -- never the matched line content or which
 pattern in the denylist fired -- so this check cannot leak what it forbids.
 USAGE
 }
@@ -26,11 +24,14 @@ if [ "${1:-}" = "--help" ]; then
   exit 0
 fi
 
-denylist_file="${PUBLIC_DENYLIST_FILE:-$HOME/private-config/security/public-denylist.txt}"
-
-if [ ! -f "$denylist_file" ]; then
-  printf 'skipped: no denylist at %s\n' "$denylist_file"
+if [ -z "${PUBLIC_DENYLIST_FILE+x}" ]; then
+  printf 'warning: denylist skipped because PUBLIC_DENYLIST_FILE is unset\n' >&2
   exit 0
+fi
+denylist_file="$PUBLIC_DENYLIST_FILE"
+if [ ! -f "$denylist_file" ] || [ ! -r "$denylist_file" ]; then
+  printf 'configured public denylist is missing or unreadable\n' >&2
+  exit 1
 fi
 
 patterns_file="$(mktemp)"
@@ -43,21 +44,24 @@ trap cleanup EXIT
 grep -vE '^[[:space:]]*(#|$)' "$denylist_file" >"$patterns_file" || true
 
 if [ ! -s "$patterns_file" ]; then
-  printf 'skipped: denylist at %s has no active patterns\n' "$denylist_file"
-  exit 0
+  printf 'configured public denylist has no active patterns\n' >&2
+  exit 1
 fi
 
-: >"$hits_file"
-
-# Tracked working-tree content.
-git grep -EIin -f "$patterns_file" -- . 2>/dev/null | cut -d: -f1,2 >>"$hits_file" || true
-# Staged index content (catches new/modified files not yet committed).
-git grep --cached -EIin -f "$patterns_file" -- . 2>/dev/null | cut -d: -f1,2 >>"$hits_file" || true
+# Keep index and working-tree checks separate because their bytes can differ.
+for where in --untracked --cached; do
+  rc=0
+  git grep "$where" -EIil -f "$patterns_file" -- . >>"$hits_file" 2>/dev/null || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    printf 'public denylist scan failed\n' >&2
+    exit 1
+  fi
+done
 
 sort -u -o "$hits_file" "$hits_file"
 
 if [ -s "$hits_file" ]; then
-  printf 'denylist violation(s) found (file:line; pattern and content withheld):\n' >&2
+  printf 'denylist violation(s) found. Only file names follow.\n' >&2
   cat "$hits_file" >&2
   exit 1
 fi

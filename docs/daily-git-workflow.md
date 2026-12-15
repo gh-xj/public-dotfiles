@@ -43,6 +43,9 @@ Give fixture commits their identity through command options or environment.
    `git diff --cached`
 4. Run the central verification surface, including staged secret risk:
    `task check`
+   It scans Git-visible working-tree files as well. Set `PUBLIC_DENYLIST_FILE`
+   to opt into a private pattern file. Keep the gate's exit status when
+   truncating its output with a pipeline.
 5. Commit one behavior at a time:
    `git commit -m "Set git init default branch to main"`
 6. Do not leave an accepted atomic operation uncommitted by default. If the
