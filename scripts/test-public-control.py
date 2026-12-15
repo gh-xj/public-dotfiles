@@ -154,6 +154,30 @@ with tempfile.TemporaryDirectory(prefix="doctor-upstream-") as tmp:
     assert control.upstream_proposals(repo) == {"pending": ["2026-10-08-kept"], "stale_overlay_markers": [], "malformed_overlay_markers": []}
 print("doctor counts upstream proposals and flags overlay markers whose proposal is gone")
 
+with tempfile.TemporaryDirectory(prefix="doctor-skills-") as tmp:
+    home = Path(tmp).resolve()
+    skill = home / ".agents/skills/original"
+    claude = home / ".claude/skills"
+    codex = home / ".codex/skills"
+    for path in (skill, claude, codex):
+        path.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: original\ndescription: " + "x" * 250 + "\n---\n")
+    (claude / "skill").symlink_to("../../.agents/skills/original")
+    (codex / "claude-alias").symlink_to(claude)
+    (codex / "cycle").symlink_to(codex)
+    (codex / "broken").symlink_to(home / "missing")
+    manual = claude / "manual"
+    manual.mkdir()
+    (manual / "SKILL.md").write_text("---\ndescription: >\n  Direct command\n  only\n"
+                                    "disable-model-invocation: true\n---\n")
+    reports = control.skills_inventory(home)
+    assert reports["codex"]["duplicates"] == [".codex/skills/claude-alias/skill"]
+    assert reports["codex"]["cycles"] == [".codex/skills/cycle"]
+    assert reports["codex"]["broken"] == [".codex/skills/broken"]
+    assert reports["codex"]["description_chars"] == 269 and reports["claude"]["description_chars"] == 250
+    assert reports["codex"]["long"] == [".agents/skills/original"] and not reports["codex"]["over_limit"]
+print("doctor reports skill topology and unique description sizes")
+
 unpatched = subprocess.run(["git", "-C", str(root), "grep", "-nE", r"pkgs\.tmux\b", "--", "modules"], capture_output=True, text=True).stdout
 assert not unpatched, f"tmux must come from packages/tmux.nix: a client starts the server from its own binary\n{unpatched}"
 print("every module takes tmux from the version-guarded package")
@@ -398,6 +422,15 @@ if len(sys.argv) > 1:
                                   capture_output=True, text=True)
         checked = verify()
         assert checked.returncode == 0, checked.stderr
+        nested = live / "nested"
+        nested.mkdir()
+        dangling = nested / "owned-link"
+        dangling.symlink_to("missing-file")
+        result = verify()
+        assert result.returncode != 0 and "dangling generated target" in result.stderr
+        dangling.unlink()
+        (live / "runtime/plugin/ignored-link").symlink_to("missing-file")
+        assert verify().returncode == 0
         tracked.write_text("{broken")
         assert verify().returncode != 0, "tracked invalid live config must fail"
         tracked.write_text("{}")

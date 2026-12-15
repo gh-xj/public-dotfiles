@@ -59,7 +59,10 @@ def repo_config_sources():
         if checkout is None: continue
         relative = target.relative_to(checkout)
         if relative.parts and relative.parts[:2] != (".config", "xj_raycast_scripts") and (relative.parts[0] in (".config", "config") or relative.as_posix() in allowed):
-            sources.update(owned_files(target))
+            for source in owned_files(target):
+                # A directory link can be healthy while a nested owned link is broken.
+                resolve(source)
+                sources.add(source)
     return {path for path in sources if path.is_file()}
 visit(generated)
 tmux_config = resolve(generated / ".config/tmux/tmux.conf").read_text()

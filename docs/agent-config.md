@@ -81,6 +81,20 @@ Org-neutral personal skills belong in a separate portable skills source that
 an owner installs (Decision 2026-10-08); this repo's skill budget stays for
 skills that operate this repo, so none are moved here.
 
+### Local skill discovery
+
+Keep one source directory per portable skill under `~/.agents/skills`. Use an
+individual symlink in `~/.claude/skills` when Claude also needs that skill.
+Codex already reads `~/.agents/skills`, so avoid linking the Claude tree into
+`~/.codex/skills`. Use `disable-model-invocation: true` for Claude skills
+intended for direct invocation.
+
+Doctor counts unique local descriptions and reports aliases, cycles, broken
+links and descriptions over 200 characters. Treat 8,000 characters across
+local Codex skills as a review threshold. Check the rendered prompt after an
+edit to see the descriptions the installed release actually loads.
+[OpenAI skill description guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra)
+
 ## Diagnose effective settings
 
 - Run `codex debug prompt-input "probe"` in a fresh shell to see loaded policy

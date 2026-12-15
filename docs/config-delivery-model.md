@@ -19,6 +19,10 @@ live repo file for all hand-edited settings.
 2. Use a live repo link for every other hand-edited config.
 3. Keep generated artifacts minimal and never copy hand-edited config into them.
 
+The generation check resolves nested Git-visible links inside repo-owned
+config trees. Declare the prerequisites a config needs in its owning module.
+Ignored app caches and runtime files stay outside the generation check.
+
 ## tmux Server Providers
 
 Home Manager generates a PATH prelude before its base configuration and plugin

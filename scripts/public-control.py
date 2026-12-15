@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only source, generated-output and runtime diagnosis."""
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -20,6 +21,7 @@ PUBLIC_SOURCES = (".claude/settings.json", "config/claude/settings.json",
                   "config/codex/config.toml", "config/codex/hooks.json")
 NIX = ["nix", "--extra-experimental-features", "nix-command flakes"]
 NIX_STORE = Path("/nix/store")
+SKILL_DESCRIPTION_REVIEW_LIMIT = 8000
 
 
 class SafeError(Exception):
@@ -160,6 +162,108 @@ def upstream_proposals(repo, overlay=None):
     dated = {slug for slug in slugs if re.fullmatch(r"\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+", slug)}
     return {"pending": pending, "stale_overlay_markers": sorted(dated - set(pending)),
             "malformed_overlay_markers": sorted(slugs - dated)}
+
+
+def skill_description(path):
+    try:
+        with path.open() as source:
+            header = source.read(16384)
+    except (OSError, UnicodeError):
+        return None
+    match = re.match(r"---\s*\n(.*?)^---\s*$", header, re.M | re.S)
+    if not match:
+        return None
+    frontmatter = match[1]
+    description = re.search(r"^description:[ \t]*([^\n]*)(\n(?:[ \t]+[^\n]*\n?)*)", frontmatter, re.M)
+    if not description:
+        return None
+    text, continuation = description.groups()
+    text = text.strip()
+    if text.startswith((">", "|")):
+        text = " ".join(line.strip() for line in continuation.splitlines() if line.strip())
+    else:
+        text = text.strip("'\"")
+    if not text:
+        return None
+    manual = bool(re.search(r"^disable-model-invocation:\s*true\s*$", frontmatter, re.M | re.I))
+    return len(text), manual
+
+
+def skills_inventory(home):
+    reports = {}
+    roots = {"codex": (".agents/skills", ".codex/skills"), "claude": (".claude/skills",)}
+    for agent, directories in roots.items():
+        report = {"count": 0, "description_chars": 0, "duplicates": [], "long": [],
+                  "broken": [], "cycles": [], "unreadable": [], "truncated": False}
+        documents = set()
+        entries = 0
+
+        def visit(path, ancestors=(), depth=0):
+            nonlocal entries
+            entries += 1
+            relative = str(path.relative_to(home))
+            try:
+                target = path.resolve(strict=True)
+            except RuntimeError:
+                report["cycles"].append(relative)
+                return
+            except OSError as error:
+                if error.errno == errno.ELOOP:
+                    report["cycles"].append(relative)
+                else:
+                    report["broken"].append(relative)
+                return
+            if target in ancestors or home.is_relative_to(target):
+                report["cycles"].append(relative)
+                return
+            if not target.is_dir():
+                return
+            source = target / "SKILL.md"
+            if source.is_file() or source.is_symlink():
+                resolved = resolve(source)
+                if resolved is None or not resolved.is_file():
+                    report["broken"].append(relative)
+                elif resolved in documents:
+                    report["duplicates"].append(relative)
+                else:
+                    documents.add(resolved)
+                    metadata = skill_description(resolved)
+                    if metadata is None:
+                        report["unreadable"].append(relative)
+                    else:
+                        length, manual = metadata
+                        if agent != "claude" or not manual:
+                            report["description_chars"] += length
+                            if length > 200:
+                                report["long"].append(relative)
+                return
+            if depth >= 4:
+                report["truncated"] = True
+                return
+            try:
+                for child in path.iterdir():
+                    if entries >= 2000:
+                        report["truncated"] = True
+                        break
+                    if child.is_symlink() or child.is_dir():
+                        visit(child, (*ancestors, target), depth + 1)
+                    else:
+                        entries += 1
+            except OSError:
+                report["unreadable"].append(relative)
+
+        for directory in directories:
+            root = home / directory
+            if root.exists() or root.is_symlink():
+                visit(root)
+        report["count"] = len(documents)
+        if agent == "codex":
+            report["over_limit"] = report["description_chars"] > SKILL_DESCRIPTION_REVIEW_LIMIT
+        for value in report.values():
+            if isinstance(value, list):
+                value.sort()
+        reports[agent] = report
+    return reports
 
 
 def job_outcomes(home, now=None):
@@ -389,7 +493,8 @@ class Control:
             report.update(programs=self.programs(), ghostty=self.ghostty(), tmux=self.tmux(), settings_merge=settings_merge(self.home, self.repo, self.mutable_targets()),
                           generated_links=link_health(self.home, self.active), mutable_link_migrations=self.detached(),
                           upstream_proposals=upstream_proposals(self.repo, self.overlay), jobs=job_outcomes(self.home),
-                          recovery=self.recovery(), pressure=self.pressure(), public_checkout=self.public_checkout())
+                          recovery=self.recovery(), pressure=self.pressure(), public_checkout=self.public_checkout(),
+                          skills=skills_inventory(self.home))
         return report
 
     def pressure(self):
