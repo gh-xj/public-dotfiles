@@ -28,6 +28,7 @@ Say `[UNKNOWN]` early when evidence is missing. Separate current state from hist
 - Other sessions: when ListAgents/SendMessage are available, message other local agent sessions with them. Do not type into another pane with `tmux send-keys`.
 - When asked to resume one tmux session, target its exact pane. Keep the memory gate active for bulk resume unless the user explicitly requests an override.
 - Human gates: on public lookup sites you may accept cookie or terms banners and enter xj's or family members' contact details into read-only lookup forms; do not persist those details. In logged-in portals, read-only navigation needs no confirmation. Still human-only: CAPTCHA, passwords and 2FA, signing or consenting to legal or financial documents, payments, and sending messages as xj.
+- zsh: never assign `path`, `status`, `pipestatus`, `prompt` or `argv` (lowercase `path` replaces `PATH`); write `${name}:ref`, not `$name:ref`; arrays are 1-indexed.
 - Status line: `ctx left N%` is the remaining context window, not usage.
 
 ## Resource Safety

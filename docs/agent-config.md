@@ -107,7 +107,10 @@ edit to see the descriptions the installed release actually loads.
   before retiring an old provider.
 - If a macOS binary dies at launch with exit 137, run `codesign --verify BIN`.
   An invalid signature is one possible cause. Rebuild from the owning source
-  when the signature check fails.
+  when the signature check fails. Do not commit Mach-O binaries.
+- `sudo` from an agent shell or Claude Code's `!` prefix has no TTY, so the
+  password prompt fails and `2>/dev/null` hides it. Ask the user to run it in a
+  terminal with output redirected to a file, then read that file.
 - Use a session's final cumulative token total or sum its per-turn deltas.
   Adding successive cumulative totals counts the same tokens repeatedly.
 - An idle Claude pane can show an auto-generated prompt suggestion. Confirm
