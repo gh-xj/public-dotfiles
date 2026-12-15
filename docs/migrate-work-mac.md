@@ -86,7 +86,6 @@ The host module declares `home.username`, `home.homeDirectory`,
 xj.publicDotfiles = {
   enable = true;
   repoRoot = "${config.home.homeDirectory}/public-dotfiles";
-  tmuxRecovery.enable = true; # optional; off by default
 };
 ```
 
@@ -264,8 +263,7 @@ forks: see [upstream proposals](downstream-composition.md#upstream-proposals).
 Complete TCC grants, work account sign-ins, Raycast Cloud Sync, and app
 first-run dialogs manually. Hand-edited config now uses live repo links;
 agent settings stay writable and re-merge declared keys on apply. Config-only edits need no apply. Reload
-tmux with `tmux source-file ~/.tmux.conf` and use Ghostty's Reload
-Configuration action. Package/module changes still require `task apply`.
+Rex with `Ctrl-s r` and use Ghostty's Reload Configuration action. Package/module changes still require `task apply`.
 
 ## 9. Roll back or retire the anchor — human only
 
@@ -280,7 +278,7 @@ Expected: activation completes and `readlink` prints the anchored
 `/nix/store/...-darwin-system-...` target. Reopen shells afterward.
 
 Keep the anchor until standalone shell startup, SSH if overlay-owned, mosh,
-tmux, editor, agents, and a reboot have all passed. Then delete only this link:
+Rex, editor, agents, and a reboot have all passed. Then delete only this link:
 
 ```bash
 rm ~/.local/state/darwin-rollback/system

@@ -23,24 +23,6 @@ The generation check resolves nested Git-visible links inside repo-owned
 config trees. Declare the prerequisites a config needs in its owning module.
 Ignored app caches and runtime files stay outside the generation check.
 
-## tmux Server Providers
-
-Home Manager generates a PATH prelude before its base configuration and plugin
-initializers. Bash, tmux, and the same generation's `home.path/bin` precede the
-existing Brew/system fallback, including for GUI-started servers and plugins.
-The package uses tmux 3.8a or newer. The build for 3.8a selects jemalloc on
-macOS as prescribed by upstream's allocator check. An isolated terminal test
-checks that a synchronized frame appears only after its end marker.
-
-To test the system allocator on a composed profile, set
-`tmux = (inputs.public.lib.tmuxPackage prev).override { allocator = "system"; };`
-in a nixpkgs overlay. Removing the override restores the default. Start an
-isolated tmux server from each candidate binary to compare its behavior.
-
-After activation, source `~/.tmux.conf` to update an existing server. Later
-edits to the repository's `.tmux.conf` need only another source; no apply is
-required. Reloading does not rewrite existing pane or per-session environments.
-
 ## Mutable Activation Ownership
 
 Mutable agent links detach before old-generation cleanup; any set `DRY_RUN`

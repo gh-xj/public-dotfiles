@@ -1,6 +1,6 @@
 # Zed and Neovim
 
-Zed is the graphical code-reading and review surface; Ghostty/tmux owns agent
+Zed is the graphical code-reading and review surface; Ghostty/Rex owns agent
 workspaces, and Neovim remains `$EDITOR` for terminal edits. Zed can open the
 same checkout or a sibling Git worktree without moving the agents.
 
@@ -85,7 +85,7 @@ lists clients. If the daemon stops, its clients need to reconnect.
 
 ## Deliberate differences
 
-- tmux owns Ctrl-h/j/k/l and Ctrl-Space; Neovim uses Ctrl-w and Ctrl-n.
+- Rex owns Ctrl-h/j/k/l and Ctrl-Space; Neovim uses Ctrl-w and Ctrl-n.
 - F-keys select existing Zed tabs; Neovim creates an empty buffer when an
   indexed buffer does not exist.
 - Neovim's EasyMotion `s`, Flash `f`/`F`/`T`/`S`, terminal pickers, Markdown

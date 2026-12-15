@@ -25,7 +25,6 @@ Representative live paths:
 
 - `$HOME/.zshrc`
 - `$HOME/Taskfile.yml`
-- `$HOME/.tmux.conf`
 - `$HOME/.codex/AGENTS.md`
 - `$HOME/.codex/rules/default.rules`
 - `$HOME/.config/karabiner`

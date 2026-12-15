@@ -4,7 +4,7 @@ vim.g.maplocalleader = ","
 
 -- Format on save is opt-in per filetype (Go, JSON); see autocmds.lua.
 vim.g.autoformat = false
--- No scroll/resize animations: they read as input lag in a many-pane tmux workflow.
+-- No scroll/resize animations: they read as input lag in a many-pane Rex workflow.
 vim.g.snacks_animate = false
 
 local opt = vim.opt

@@ -19,19 +19,6 @@ control = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(control)
 
 
-with tempfile.TemporaryDirectory(prefix="tmux-options-test-") as tmp:
-    config = Path(tmp) / ".tmux.conf"
-    expected = {"pane-border-status": "top", "pane-border-format": " #P #{@agent_label} "}
-    for command in ("set", "setw", "set-option", "set-window-option"):
-        config.write_text('bind -N "description" \\\n  send-prefix\n\n'
-                          f'{command} -g pane-border-status top\n'
-                          'bind "unterminated\nset -g unrelated "unterminated\n'
-                          f"{command} -g pane-border-format ' #P #{{@agent_label}} '\n")
-        assert control.tmux_options(config) == expected
-    config.write_text('bind "unterminated\nset -g unrelated value\n')
-    assert control.tmux_options(config) == {}
-print("tmux parser ignores unrelated multiline and malformed declarations")
-
 # The public Brewfile is a baseline every Mac installs; personal additions live
 # in a downstream overlay ledger. Every entry must say why the baseline needs it.
 for number, line in enumerate((root / "Brewfile").read_text().splitlines(), 1):
@@ -177,10 +164,6 @@ with tempfile.TemporaryDirectory(prefix="doctor-skills-") as tmp:
     assert reports["codex"]["description_chars"] == 269 and reports["claude"]["description_chars"] == 250
     assert reports["codex"]["long"] == [".agents/skills/original"] and not reports["codex"]["over_limit"]
 print("doctor reports skill topology and unique description sizes")
-
-unpatched = subprocess.run(["git", "-C", str(root), "grep", "-nE", r"pkgs\.tmux\b", "--", "modules"], capture_output=True, text=True).stdout
-assert not unpatched, f"tmux must come from packages/tmux.nix: a client starts the server from its own binary\n{unpatched}"
-print("every module takes tmux from the version-guarded package")
 
 with tempfile.TemporaryDirectory(prefix="apps-task-") as tmp:
     fake, calls = Path(tmp), Path(tmp) / "calls"

@@ -78,8 +78,8 @@ Expected: `Home Manager and macOS settings apply complete`. The script creates
 the machine-local flake below `~/.local/state/public-dotfiles/bootstrap/` and
 switches only the user profile.
 
-tmux panes run the declared `/bin/zsh`, but the account's login shell stays
-machine state outside tmux: check `dscl . -read "/Users/$USER" UserShell`, and run
+Rex blocks run the declared `/bin/zsh`, but the account's login shell stays
+machine state outside Rex: check `dscl . -read "/Users/$USER" UserShell`, and run
 `chsh -s /bin/zsh` if it is anything else.
 
 Already-open shells and agents still carry the old `PATH` and possibly the old
@@ -187,7 +187,7 @@ open a new shell.
 
 Hand-edited config is delivered as a live repo link; agent settings stay writable and
 re-merge declared keys on each apply. Config-only edits therefore do not need
-`task apply`. Reload existing tmux with `tmux source-file ~/.tmux.conf`; use
+`task apply`. Reload Rex with `Ctrl-s r`; use
 Ghostty's Reload Configuration action. Package or Nix module changes still need
 `task apply`.
 

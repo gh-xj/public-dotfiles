@@ -97,8 +97,7 @@ and proves every local branch/tag was mirrored. `signingKey` defaults to
 `gpgKey`; participant publication stays disabled.
 
 `task doctor` shows `jobs` (last mirror push and drill: ok, failed
-or stale) and `recovery` (checkpoint verification). `recovery.nix` is the
-topology engine.
+or stale).
 
 `workstation-pressure --sample 10 --text` measures swap paging over ten
 seconds. Doctor uses `--sample 0` for a quick snapshot. The default high

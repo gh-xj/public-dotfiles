@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import shutil
 import stat
 import subprocess
@@ -358,25 +357,6 @@ def generated_fingerprint(generation, limit=10000):
     return "ok", digest.hexdigest()
 
 
-def tmux_options(config):
-    options = {}
-    try:
-        lines = config.read_text().splitlines()
-    except OSError:
-        return options
-    for line in lines:
-        command = line.split(maxsplit=1)
-        if not command or command[0] not in ("set", "setw", "set-option", "set-window-option"):
-            continue
-        try:
-            args = shlex.split(line, comments=True)
-        except ValueError:
-            continue
-        if len(args) >= 3 and args[-2] in ("pane-border-format", "pane-border-status"):
-            options[args[-2]] = args[-1]
-    return options
-
-
 class Control:
     def __init__(self, repo, home, flake=None, generation=None, runner=run, overlay=None):
         self.repo, self.home = repo.resolve(), home.absolute()
@@ -459,19 +439,6 @@ class Control:
                 "desired_output_fingerprint": desired_fingerprint,
                 "active_matches_desired": matches}
 
-    def tmux(self):
-        probe = self.run(["tmux", "display-message", "-p", "#{version}"])
-        if probe.returncode:
-            return {"state": "no-accessible-server", "reload_needed": False, "restart_recommended": False}
-        config = self.repo / ".tmux.conf"
-        expected = tmux_options(config)
-        matches = bool(expected) and all(self.run(["tmux", "show-options", "-gv", key]).stdout.rstrip("\n") == val for key, val in expected.items())
-        installed_generation = self.desired if self.desired and self.desired.exists() else self.active
-        installed = self.run([installed_generation / "home-path/bin/tmux", "-V"]) if installed_generation else None
-        return {"state": "running", "pane_border_matches": matches, "reload_needed": not matches,
-                "restart_recommended": probe.stdout.strip() != installed.stdout.strip().removeprefix("tmux ")
-                    if installed and installed.returncode == 0 else None}
-
     def ghostty(self):
         parent = self.home / ".config/ghostty"
         kind = "symlink" if parent.is_symlink() else "real-directory" if parent.is_dir() else "missing-or-file"
@@ -490,10 +457,10 @@ class Control:
         report = self.generations()
         report["selection"] = "explicit" if self.flake or self.desired else "provide --flake or --generation to compare generated output"
         if live:
-            report.update(programs=self.programs(), ghostty=self.ghostty(), tmux=self.tmux(), settings_merge=settings_merge(self.home, self.repo, self.mutable_targets()),
+            report.update(programs=self.programs(), ghostty=self.ghostty(), settings_merge=settings_merge(self.home, self.repo, self.mutable_targets()),
                           generated_links=link_health(self.home, self.active), mutable_link_migrations=self.detached(),
                           upstream_proposals=upstream_proposals(self.repo, self.overlay), jobs=job_outcomes(self.home),
-                          recovery=self.recovery(), pressure=self.pressure(), public_checkout=self.public_checkout(),
+                          pressure=self.pressure(), public_checkout=self.public_checkout(),
                           skills=skills_inventory(self.home))
         return report
 
@@ -508,16 +475,6 @@ class Control:
         if isinstance(report, dict) and report.get("verdict") in ("ok", "high", "paging"):
             return report
         return {"verdict": "unreadable"}
-
-    def recovery(self):
-        """Re-verify stored tmux checkpoints through the installed engine, when there is one."""
-        if not shutil.which("tmux-recovery"):
-            return {"state": "not-installed"}
-        output = self.run(["tmux-recovery", "status"], timeout=30)
-        try:
-            return json.loads(output.stdout)
-        except ValueError:
-            return {"state": "unreadable"}
 
     def programs(self):
         """Compare the paired Yazi commands with the selected/active generation."""
@@ -570,7 +527,7 @@ class Control:
             ".config/yazi": "Restart Yazi",
             ".config/nvim": "Restart Neovim",
             ".config/ghostty": "Reload Ghostty; use a new surface for startup-only settings",
-            ".config/tmux": "Reload tmux config; check binary drift before restarting a server",
+            ".config/rex": "Reload Rex config (Ctrl-s r)",
             ".zsh": "Open a new shell",
         }
         for relative, path in desired.items():

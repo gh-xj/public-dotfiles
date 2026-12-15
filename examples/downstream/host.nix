@@ -10,18 +10,6 @@
     agents.codexHooks.seed.enable = false;
     agents.hooks.enable = true;
     agents.claudeSettings.seed.enable = false;
-    workmux = {
-      agent = "custom";
-      extraAgents.custom = { argv = [ "custom-cli" "codex" ]; type = "codex"; };
-    };
-    tmuxRecovery = {
-      enable = true;
-      schedule.enable = true;
-      schedule.interval = 300;
-      keepNewest = 8;
-      keepDays = 3;
-      adaptersFile = "${config.home.homeDirectory}/.config/tmux-recovery/adapters.json";
-    };
     scratchGc.enable = false;
     encryptedMirrors.fixture = { repository = "${config.home.homeDirectory}/overlay"; remote = "/srv/fixture-mirror"; gpgKey = "FIXTUREKEYID"; };
   };
@@ -31,5 +19,4 @@
   home.file.".codex/hooks.json".source = ./hooks.json;
   home.file.".claude/settings.json".text = builtins.toJSON { downstream_settings_fixture = true; };
   home.file.".local/bin/scratch-gc".source = "${pkgs.writeShellScriptBin "fixture-scratch-gc" "echo downstream-scratch-fixture"}/bin/fixture-scratch-gc";
-  home.file.".config/tmux-recovery/adapters.json".source = ./adapters.json;
 }

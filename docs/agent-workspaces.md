@@ -9,8 +9,7 @@ release is available, use `git worktree add`, `git worktree list`, and
 
 ## Acceptance limits
 
-Pane/rename behavior is verified with documented Claude statusline fixtures and
-real tmux/Workmux. A live authenticated Claude `/rename` GUI session and Ghostty
+Block rename behavior is verified with documented Claude statusline fixtures. A live authenticated Claude `/rename` GUI session and Ghostty
 Agent Teams split-pane smoke test are not automated; Teams remains in-process.
 
 The Codex policy forbids `rm -rf /` and prompts for the prefixes `git push --force`,

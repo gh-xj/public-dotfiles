@@ -14,7 +14,6 @@ in
     ./shell.nix
     ./terminal.nix
     ./control.nix
-    ./recovery.nix
     ./backup.nix
     ./composition.nix
   ];

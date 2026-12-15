@@ -51,7 +51,7 @@ def owned_files(target):
     return set(target.rglob("*")) if target.is_dir() else {target}
 def repo_config_sources():
     sources = set()
-    allowed = {".zshenv", ".zprofile", ".zshrc", ".tmux.conf", ".hushlogin", ".npmrc", ".claude/statusline-command.sh", ".codex/rules"}
+    allowed = {".zshenv", ".zprofile", ".zshrc", ".hushlogin", ".npmrc", ".claude/statusline-command.sh", ".codex/rules"}
     for path in generated.rglob("*"):
         if not path.is_symlink(): continue
         target = resolve(path)
@@ -65,23 +65,9 @@ def repo_config_sources():
                 sources.add(source)
     return {path for path in sources if path.is_file()}
 visit(generated)
-tmux_config = resolve(generated / ".config/tmux/tmux.conf").read_text()
-tmux_user_config = resolve(generated / ".config/tmux/user.conf")
-provider_line = next(line for line in tmux_config.splitlines() if line.startswith("set-environment -g PATH "))
-user_source_line = next(line for line in tmux_config.splitlines() if line.startswith("source-file ") and line.endswith("/tmux/user.conf"))
-server_paths = shlex.split(provider_line)[3].split(":")
-assert str((generation / "home-path").resolve() / "bin") in server_paths, "tmux must use its generation's tools"
-assert all(path.startswith("/nix/store/") for path in server_paths[:3]), "pin Bash/tmux/profile before fallbacks"
-if "\nrun-shell" in tmux_config:
-    assert tmux_config.index(provider_line) < tmux_config.index("\nrun-shell"), "set server providers before plugins"
-    assert tmux_config.index("\nrun-shell") < tmux_config.index(user_source_line), "preserve plugin-before-user-config order"
-assert tmux_user_config.name == ".tmux.conf" and tmux_user_config.is_file(), "generated tmux config must source the live repo config"
-tmux, socket = generation / "home-path/bin/tmux", "generated-links-" + str(os.getpid())
-subprocess.run([tmux, "-L", socket, "-f", "/dev/null", "new-session", "-d", "sleep", "30"], check=True)
-try:
-    subprocess.run([tmux, "-L", socket, "source-file", "-n", tmux_user_config], check=True)
-finally:
-    subprocess.run([tmux, "-L", socket, "kill-server"], check=False, capture_output=True)
+rex_config = generated / ".config/rex/init.lua"
+if rex_config.is_symlink():
+    assert resolve(rex_config).is_file(), "generated Rex config must source the live repo file"
 for relative in (".claude/settings.json", ".codex/config.toml", ".codex/hooks.json"):
     assert not (generated / relative).exists(), f"mutable target is owned by home.file: {relative}"
 parsed = 0

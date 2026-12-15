@@ -52,8 +52,8 @@ activation three-way merges the declaration into the writable live file
 the repo disappear, runtime-only keys and array additions (such as permissions)
 survive. Changing a declared key in the app is reverted on the next apply; change
 it in the repo instead. Doctor's `settings_merge` names pending keys. Hooks call installed `agent-session` and `agent-pane-title` helpers.
-The statusline synchronizes documented Claude names into pane labels; see
-`docs/ghostty-tmux.md`.
+The statusline synchronizes documented Claude names into Rex block names; see
+`docs/rex.md`.
 
 Claude's native edit-deny rules protect `.env`, `.env.local`, key and PEM
 files, and files under `secrets/`. Use `.env.example` for shared templates.

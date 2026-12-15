@@ -188,16 +188,3 @@ operating environment on a clean machine.
 - the public repo owns reusable public-safe comfort config; the private repo is
   an optional overlay for private durable state
 
-tmux uses an inline One Dark theme with no external plugins required.
-If tmux still reports Catppuccin errors on a machine, it has stale host-local
-state from an older install.
-
-Recommended cleanup on a new machine:
-
-```bash
-tmux kill-server 2>/dev/null || true
-rm -f ~/.tmux-catppuccin-theme-sync.sh
-```
-
-Then inspect `~/.tmux.local.conf` and remove any legacy Catppuccin references
-unless you intentionally want a host-local override.

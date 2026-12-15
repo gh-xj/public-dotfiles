@@ -78,7 +78,7 @@ autocmd("BufWipeout", {
   end,
 })
 
--- Live reload: agents edit files in other tmux panes while this one stays
+-- Live reload: agents edit files in other Rex blocks while this one stays
 -- focused, so poll every second instead of waiting for FocusGained. Clean
 -- buffers reload silently; a buffer with unsaved edits keeps them and warns.
 autocmd("FileChangedShell", {

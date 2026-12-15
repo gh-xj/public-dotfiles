@@ -17,10 +17,8 @@ pkgs: [
   pkgs.pyright
   pkgs.shfmt
   pkgs.statix
-  (import ./tmux.nix pkgs)
   pkgs."tree-sitter"
   pkgs.typescript
   pkgs."typescript-language-server"
   pkgs."vscode-langservers-extracted"
-  (pkgs.callPackage ./workmux.nix { })
 ]

@@ -39,13 +39,9 @@ python3 scripts/test-provenance.py
 python3 scripts/test-public-control.py "$generation"
 python3 scripts/test-check-guards.py
 "$check_python" scripts/test-activation-guards.py "$generation"
-"$check_python" scripts/test-tmux-layout.py
-PATH="$generation/home-path/bin:$PATH" "$check_python" scripts/test-tmux-sync-output.py
-PATH="$generation/home-path/bin:$PATH" "$check_python" scripts/test-tmux-plugin-bindings.py "$generation"
 PATH="$generation/home-path/bin:$PATH" zsh -f scripts/test-zsh-startup.zsh
 PATH="$generation/home-path/bin:$PATH" zsh -f scripts/test-zsh-widget-setup.zsh "$generation/home-files/.config/xj/zsh/plugin-paths.zsh"
 PATH="$generation/home-path/bin:$PATH" nvim --clean --headless -i NONE -l scripts/test-nvim-config.lua
-PATH="$generation/home-path/bin:$PATH" "$check_python" scripts/test-tmux-recovery.py
 task --taskfile global/Taskfile.yml --list-all >/dev/null
 
 printf 'public dotfiles check passed\n'

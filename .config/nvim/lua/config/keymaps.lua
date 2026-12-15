@@ -1,7 +1,7 @@
 -- Loaded by LazyVim on VeryLazy, after its default keymaps.
 local map = vim.keymap.set
 
--- tmux owns Ctrl-h/j/k/l (docs/ghostty-tmux.md); Neovim splits use Ctrl-w h/j/k/l.
+-- Rex owns Ctrl-h/j/k/l (pane focus, .config/rex/init.lua); Neovim splits use Ctrl-w h/j/k/l.
 for _, lhs in ipairs({ "<C-h>", "<C-j>", "<C-k>", "<C-l>" }) do
   pcall(vim.keymap.del, "n", lhs)
 end

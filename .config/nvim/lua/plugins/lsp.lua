@@ -111,7 +111,7 @@ return {
     },
   },
 
-  -- tmux owns Ctrl-Space (pane zoom), so Ctrl-n opens the menu when it is closed.
+  -- Rex owns Ctrl-Space (pane zoom), so Ctrl-n opens the menu when it is closed.
   {
     "saghen/blink.cmp",
     event = type(blink_event) == "string" and blink_event ~= "" and function()
