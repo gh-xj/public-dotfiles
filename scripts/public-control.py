@@ -389,10 +389,20 @@ class Control:
             report.update(programs=self.programs(), ghostty=self.ghostty(), tmux=self.tmux(), settings_merge=settings_merge(self.home, self.repo, self.mutable_targets()),
                           generated_links=link_health(self.home, self.active), mutable_link_migrations=self.detached(),
                           upstream_proposals=upstream_proposals(self.repo, self.overlay), jobs=job_outcomes(self.home),
-                          recovery=self.recovery(), public_checkout=self.public_checkout())
+                          recovery=self.recovery(), pressure=self.pressure(), public_checkout=self.public_checkout())
         return report
 
-
+    def pressure(self):
+        if not shutil.which("workstation-pressure"):
+            return {"verdict": "not-installed"}
+        result = self.run(["workstation-pressure", "--sample", "0"], timeout=6)
+        try:
+            report = json.loads(result.stdout)
+        except ValueError:
+            report = None
+        if isinstance(report, dict) and report.get("verdict") in ("ok", "high", "paging"):
+            return report
+        return {"verdict": "unreadable"}
 
     def recovery(self):
         """Re-verify stored tmux checkpoints through the installed engine, when there is one."""

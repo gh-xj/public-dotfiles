@@ -82,9 +82,9 @@ to this tmux server. Give the PID and duration to the process owner.
 
 ## Diagnose a stall
 
-1. Check `uptime`, `sysctl vm.swapusage` and `vm_stat -c 2 10`. The second
-   sample shows activity during the interval. Compare absolute swap use and
-   swap-outs to distinguish allocated swap from active paging.
+1. Run `workstation-pressure --sample 10 --text`. Compare absolute swap use
+   and swap-outs to distinguish allocated swap from active paging. Read
+   `uptime` alongside the probe when tracking a prolonged stall.
 2. Use `tmux-recovery scans` for long searches and `tmux-recovery orphans` for
    processes that outlived their panes. Check the PID, owner and elapsed time
    before acting. A process name alone does not establish ownership.

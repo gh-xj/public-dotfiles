@@ -17,6 +17,11 @@ in
         runtimeInputs = [ pkgs.python3 ];
         text = ''exec python3 ${../../scripts/apfs-size.py} "$@"'';
       })
+      (pkgs.writeShellApplication {
+        name = "workstation-pressure";
+        runtimeInputs = [ pkgs.python3 ];
+        text = ''exec python3 ${../../scripts/workstation-pressure.py} "$@"'';
+      })
     ];
     home.file = {
       ".amethyst.yml" = mkRepoFile ".config/amethyst/amethyst.yml";

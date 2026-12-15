@@ -93,6 +93,10 @@ and proves every local branch/tag was mirrored. `signingKey` defaults to
 or stale) and `recovery` (checkpoint verification). `recovery.nix` is the
 topology engine.
 
+`workstation-pressure --sample 10 --text` measures swap paging over ten
+seconds. Doctor uses `--sample 0` for a quick snapshot. The default high
+threshold is absolute swap use equivalent to 25% of physical memory.
+
 Use `apfs-size PATH...` before deleting APFS-heavy trees. It prints ordinary
 allocated bytes beside `ATTR_CMNEXT_PRIVATESIZE` bytes and counts hardlinks
 once. A tree made entirely of clones of itself can report near-zero private
