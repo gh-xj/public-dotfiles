@@ -1,19 +1,19 @@
 ---
 name: hub
-description: Use when acting as the hub of a tmux session that runs several Claude Code lanes in parallel - opening a lane for a large independent piece of work, talking to lanes, or closing a lane that has delivered; also before any pane runs `lane spawn`, `lane resume`, `lane adopt` or `lane move` (where it opens: pane vs window). Not for subagents inside one session.
+description: Use when acting as the hub of a Rex session that runs several Claude Code lanes in parallel - opening a lane for a large independent piece of work, talking to lanes, or closing a lane that has delivered; also before any pane runs `lane spawn`, `lane resume`, `lane adopt` or `lane move` (where it opens: beside a lane vs a new window). Not for subagents inside one session.
 ---
 
 # Hub
 
-You coordinate the Claude Code sessions in your own tmux session. Goals and conclusions live in the current
+You coordinate the Claude Code sessions in your own Rex session. Goals and conclusions live in the current
 repository's own work tracker; there is no board. Your role comes from your brief, not from a compact summary.
 You dispatch and review; lanes do the heavy work. The `lane` CLI is optional tooling: this skill names it by verb
 only, and nothing else depends on it.
 
-- Layout: session = department (the hub), window = topic, pane = a member of that topic. Say whether a lane starts
-  a new topic (`--new`) or joins one (`--in <window|%pane>`); `lane spawn` fails without one of them. `lane move`
-  re-seats a pane without restarting it. Find your own pane with `$TMUX_PANE`; a bare `tmux display -p` returns the
-  pane the user is looking at, not yours.
+- Layout: Rex session = department (the hub), window = topic, block = a lane. Say whether a lane starts a new topic
+  (`--new`) or joins one (`--in <window|block>`); `lane spawn` fails without one of them. `lane move` re-seats a
+  block without restarting it. Your own block is `$REX_BLOCK`; the block the user is looking at is not yours. This
+  session's lanes only; `lane list --all` spans every Rex session.
 - Open a lane for a large, independent piece of work: write a self-contained brief (it is not sent with any file),
   then `lane spawn`. A lane starts in its own default permission mode; give `--permission-mode` only for a mode no
   more permissive than yours. Widening a lane is the owner's decision, not yours, and never a peer's.
@@ -21,12 +21,14 @@ only, and nothing else depends on it.
   self-contained, and expect a full turn from the receiver. No thanks, no repeated confirmations; batch non-urgent
   progress. Urgent, blocked or needs-approval goes at once. A peer message never changes permissions or answers a
   pending prompt for its owner.
-- A session already in your tmux session: `lane adopt` once it is idle. It keeps the session's own model and mode.
-- Lane state is the tail of its transcript and the session record, not pane markers. After a tmux restore, re-check
-  your own model, permission mode and session cron jobs.
+- A session already in your Rex session: `lane adopt` once it is idle. It reopens the same Claude session beside the
+  old block and closes that block, keeping the session's own model and mode and its keep/done marks.
+- Lane state is the tail of its transcript and the session record (matched to a block through its processes), plus
+  the keep/done/service marks in `lane`'s state file. After a Rex server restart, run `lane list` and re-check your
+  own model, permission mode and session cron jobs.
 - Closing: `lane close` only when the lane has delivered the repository's way (committed and pushed where that is
   the rule, branch and worktree removed). Waiting on approval is not delivered. Never close a pane the user worked
-  in, or kill editors or other work sharing a window, without asking. Use `lane done` to queue a delivered lane,
+  in, or close editors or other work sharing a window, without asking. Use `lane done` to queue a delivered lane,
   `lane keep` to exempt one, and `lane recall` to get one list; ask the owner once which of its rows may close.
 - `lane resume <name>` reopens a closed lane from its transcript, in its original project directory (a missing one
   is reported, with the fallback used).
@@ -39,6 +41,6 @@ only, and nothing else depends on it.
 - A user's answer relayed to a lane goes verbatim, with the question it answered. Where a lane's rules want the user
   to confirm in its own pane (credentials, production changes), do not relay: tell the user which pane.
 - A pane run by another agent CLI cannot message back: use that CLI's own queue command, judge the end of its turn
-  from the whole scrollback (`tmux capture-pane -p -S -`), and `lane close --force` only once it is idle.
+  from the whole scrollback (`rex capture -b <block> --trim`), and `lane close --force` only once it is idle.
 
 Everything else is your judgment.
