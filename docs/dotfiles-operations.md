@@ -101,6 +101,13 @@ Brewfile drift with Homebrew auto-update disabled, and audits every command
 declared by Home Manager, Brewfile, or mise. Missing, duplicate or wrongly
 owned managed providers are failures.
 
+The command audit checks installed Homebrew kegs and resolves mise shims in
+the current directory. An inactive shim ahead of a valid provider is reported
+as shadowing. To allow a known overlap, set `PUBLIC_DOTFILES_PROVIDER_OVERLAPS`
+to a local JSON file keyed by command. Each entry needs a `providers` list,
+a `first` provider, and a `reason`. Provider names include `homebrew`, `mise`,
+and `home-manager`. The overlap must match the observed providers and order.
+
 Generation comparison reads generated output and uses the destination of
 out-of-store links as their identity. An unavailable or over-limit fingerprint
 leaves the comparison unknown and the live checks still run.

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Report missing, duplicate or wrongly owned providers for declared commands and apps."""
 import argparse
+import json
 import os
 from pathlib import Path
 import plistlib
 import re
 import shutil
 import subprocess
+from typing import NamedTuple
 
 SYSTEM_DIRS = {"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 OWNER_PROVIDERS = {"nix": "home-manager", "brew": "homebrew", "mise": "mise"}
@@ -27,6 +29,23 @@ MISE_COMMANDS = {
     "npm:markdownlint-cli2": {"markdownlint-cli2"},
     "npm:pnpm": {"pnpm", "pnpx"},
 }
+
+
+class Finding(NamedTuple):
+    label: str
+    state: str
+    providers: tuple[str, ...] = ()
+
+
+def query(argv, env=None):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=10, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return subprocess.CompletedProcess(argv, 1, "", "")
+
+
+def lookup_state(result):
+    return "lookup-blocked" if re.search(r"trust|permission denied", result.stderr, re.I) else "lookup-error"
 
 
 def executables(directory):
@@ -56,31 +75,73 @@ def mise_tools(path):
 
 
 def brew_commands(brewfiles, brew):
-    commands, missing = set(), []
+    commands, issues = set(), []
     try:
-        formulae = [match.group(1) for brewfile in brewfiles for line in brewfile.read_text().splitlines()
-                    if (match := re.match(r'\s*brew\s+"([^"]+)"', line))]
+        formulae = {match.group(1) for brewfile in brewfiles for line in brewfile.read_text().splitlines()
+                    if (match := re.match(r'\s*brew\s+"([^"]+)"', line))}
     except OSError:
-        return commands, ["brewfile"]
+        return commands, [Finding("brewfile", "lookup-error")]
+    if not formulae:
+        return commands, issues
     if not brew:
-        return {name for name in formulae}, ["brew"]
-    for formula in formulae:
-        result = subprocess.run([brew, "--prefix", formula], capture_output=True, text=True, timeout=10)
-        if result.returncode:
-            missing.append("brew:" + formula)
-            commands.add(formula)
+        return commands, [Finding("brew", "missing")]
+
+    # --cellar without a formula does not load formula source. Receipts identify
+    # installed tap and version even when formula metadata is inaccessible.
+    result = query([brew, "--cellar"])
+    cellar = Path(result.stdout.strip())
+    if result.returncode or not cellar.is_absolute():
+        return commands, [Finding("brew inventory", lookup_state(result))]
+    try:
+        racks = {path.name: path for path in cellar.iterdir()}
+    except FileNotFoundError:
+        racks = {}  # Homebrew can have a prefix before installing its first formula.
+    except OSError:
+        return commands, [Finding("brew inventory", "lookup-error")]
+
+    for formula in sorted(formulae):
+        tap, _, name = formula.rpartition("/")
+        installed, uncertain = [], False
+        if name in racks:
+            try:
+                kegs = list(racks[name].iterdir())
+            except OSError:
+                kegs, uncertain = [], True
+            for keg in kegs:
+                try:
+                    if not keg.is_dir():
+                        continue
+                    receipt = json.loads((keg / "INSTALL_RECEIPT.json").read_text())
+                    source = receipt.get("source", {}) if isinstance(receipt, dict) else {}
+                    receipt_tap = source.get("tap") if isinstance(source, dict) else None
+                    if not tap or receipt_tap == tap:
+                        installed.append(keg)
+                    elif not receipt_tap:
+                        uncertain = True
+                except (OSError, ValueError):
+                    uncertain = True
+        if not installed:
+            issues.append(Finding("brew:" + formula, "lookup-error" if uncertain else "missing"))
             continue
-        prefix = Path(result.stdout.strip())
-        found = executables(prefix / "bin") | executables(prefix / "sbin")
-        commands.update(found or {formula})
-    return commands, missing
+        active = (cellar.parent / "opt" / name).resolve()
+        for keg in ([active] if active in installed else installed):
+            commands.update(executables(keg / "bin") | executables(keg / "sbin"))
+    return commands, issues
+
+
+def mise_data_dir(home):
+    if home != Path.home():
+        return home / ".local/share/mise"
+    default = Path(os.environ.get("XDG_DATA_HOME", str(home / ".local/share"))) / "mise"
+    return Path(os.environ.get("MISE_DATA_DIR", str(default))).expanduser()
 
 
 def label(directory, home, profile):
     text = str(directory)
     if directory == profile / "home-path/bin":
         return "home-manager"
-    if directory == home / ".local/share/mise/shims":
+    data = mise_data_dir(home)
+    if directory == data / "shims" or directory.is_relative_to(data / "installs"):
         return "mise"
     if directory == home / ".local/bin":
         return "user-local"
@@ -100,6 +161,35 @@ def provider(path, home, profile):
     if path.is_symlink() and "-home-manager-files/" in os.readlink(path):
         return "home-manager"
     return label(path.parent, home, profile)
+
+
+def resolve_shim(mise, command, home, path_value):
+    if not mise:
+        return None, "lookup-error"
+    env = dict(os.environ, HOME=str(home), PATH=path_value, MISE_DATA_DIR=str(mise_data_dir(home)), MISE_OFFLINE="1",
+               MISE_NOT_FOUND_AUTO_INSTALL="0")
+    if home != Path.home():
+        env["XDG_CONFIG_HOME"] = str(home / ".config")
+    result = query([mise, "which", "--quiet", command], env=env)
+    if result.returncode:
+        if re.search(r"not currently active|not (found|installed)|could not find", result.stderr, re.I):
+            return None, "inactive-shim"
+        return None, lookup_state(result)
+    target = Path(result.stdout.strip())
+    if target.is_absolute() and target.is_file() and os.access(target, os.X_OK):
+        return target, None
+    return None, "lookup-error"
+
+
+def accepted_overlap(rule, expected, providers):
+    if not isinstance(rule, dict):
+        return False
+    allowed = rule.get("providers")
+    reason = rule.get("reason")
+    return (isinstance(allowed, list) and all(isinstance(owner, str) for owner in allowed)
+            and len(allowed) == len(set(providers)) == len(providers)
+            and set(allowed) == set(providers) and providers[0] == rule.get("first")
+            and providers[0] in expected and isinstance(reason, str) and bool(reason.strip()))
 
 
 # Setapp has no CLI, so its apps are declared as `# setapp "Name"` comments that
@@ -170,12 +260,12 @@ def audit_apps(ledger, installed, errors, duplicates):
     return issues
 
 
-def audit(home, profile, brewfiles, mise_config, path_value):
+def audit(home, profile, brewfiles, mise_config, path_value, overlaps=None):
     declared = {}
     for command in executables(profile / "home-path/bin"):
         declared.setdefault(command, set()).add("nix")
     brew = shutil.which("brew", path=path_value) or next((p for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if Path(p).is_file()), None)
-    brew_declared, setup_missing = brew_commands(brewfiles, brew)
+    brew_declared, issues = brew_commands(brewfiles, brew)
     for command in brew_declared:
         declared.setdefault(command, set()).add("brew")
     for tool in mise_tools(mise_config):
@@ -189,13 +279,54 @@ def audit(home, profile, brewfiles, mise_config, path_value):
             directory = Path(value).expanduser()
             if directory not in directories:
                 directories.append(directory)
-    issues = [(item, []) for item in setup_missing]
+    notices = []
+    mise = shutil.which("mise", path=path_value)
+    shims = mise_data_dir(home) / "shims"
     for command, owners in sorted(declared.items()):
-        providers = sorted({provider(directory / command, home, profile) for directory in directories
-                            if (directory / command).is_file() and os.access(directory / command, os.X_OK)})
-        if len(providers) != 1 or providers[0] not in {OWNER_PROVIDERS[owner] for owner in owners}:
-            issues.append((command + " [" + ",".join(sorted(owners)) + "]", providers))
-    return declared, issues
+        label_text = command + " [" + ",".join(sorted(owners)) + "]"
+        expected = {OWNER_PROVIDERS[owner] for owner in owners}
+        providers, targets, inactive_before, resolution_failed = [], set(), False, False
+        for directory in directories:
+            entry = directory / command
+            if not entry.is_file() or not os.access(entry, os.X_OK):
+                continue
+            owner = provider(entry, home, profile)
+            if directory == shims:
+                target, failure = resolve_shim(mise, command, home, path_value)
+                if failure == "inactive-shim":
+                    inactive_before |= not providers
+                    notices.append(Finding(label_text, failure, ("mise",)))
+                    continue
+                if failure:
+                    issues.append(Finding(label_text, failure, ("mise",)))
+                    resolution_failed = True
+                    continue
+                owner = provider(target, home, profile)
+            else:
+                target = entry
+                # The managed user-local launcher and profile entry are one provider.
+                if owner == "home-manager" and (profile / "home-path/bin" / command).is_file():
+                    target = profile / "home-path/bin" / command
+            identity = target.resolve()
+            if identity not in targets:
+                targets.add(identity)
+                providers.append(owner)
+        providers = tuple(providers)
+        if not providers:
+            if not resolution_failed:
+                issues.append(Finding(label_text, "missing"))
+            continue
+        if inactive_before:
+            issues.append(Finding(label_text, "shadowed-by-inactive-shim", providers))
+        if len(providers) > 1:
+            rule = (overlaps or {}).get(command)
+            if not (inactive_before or resolution_failed) and accepted_overlap(rule, expected, providers):
+                notices.append(Finding(label_text, "declared coexistence", providers))
+            else:
+                issues.append(Finding(label_text, "duplicate", providers))
+        elif providers[0] not in expected:
+            issues.append(Finding(label_text, "owner mismatch", providers))
+    return declared, issues, notices
 
 
 def main():
@@ -206,6 +337,8 @@ def main():
                         help="Brewfile ledger to audit; repeatable (default: this repo's Brewfile)")
     parser.add_argument("--mise-config", type=Path, default=Path(__file__).resolve().parent.parent / "config/mise/config.toml")
     parser.add_argument("--path", help="PATH to audit (default: a fresh login shell's PATH)")
+    parser.add_argument("--provider-overlaps", type=Path, default=os.getenv("PUBLIC_DOTFILES_PROVIDER_OVERLAPS"),
+                        help="JSON command-specific coexistence declarations")
     args = parser.parse_args()
     if args.path is None:
         # Audit what a new shell gets, not the possibly stale caller environment.
@@ -216,10 +349,18 @@ def main():
                                    capture_output=True, text=True, check=True).stdout.strip()
     args.brewfiles = args.brewfiles or [Path(__file__).resolve().parent.parent / "Brewfile"]
     profile = args.profile or args.home / ".local/state/nix/profiles/home-manager"
-    declared, issues = audit(args.home, profile, args.brewfiles, args.mise_config, args.path)
-    for command, providers in issues:
-        state = "missing" if not providers else ("owner mismatch: " if len(providers) == 1 else "duplicate: ") + ", ".join(providers)
-        print(f"{command}: {state}")
+    overlaps = None
+    if args.provider_overlaps:
+        try:
+            overlaps = json.loads(args.provider_overlaps.read_text())
+            if not isinstance(overlaps, dict):
+                raise ValueError
+        except (OSError, ValueError):
+            parser.error("could not read provider overlaps as a JSON object")
+    declared, issues, notices = audit(args.home, profile, args.brewfiles, args.mise_config, args.path, overlaps)
+    for finding in issues + notices:
+        providers = ": " + ", ".join(finding.providers) if finding.providers else ""
+        print(f"{finding.label}: {finding.state}{providers}")
     print(f"command provenance: {len(declared)} declared commands, {len(issues)} issue(s)")
     brew = shutil.which("brew", path=args.path) or next((p for p in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if Path(p).is_file()), None)
     ledger = app_ledger(args.brewfiles)

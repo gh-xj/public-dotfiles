@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fixture tests for managed command provenance."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import sys
@@ -16,27 +17,39 @@ spec.loader.exec_module(provenance)
 with tempfile.TemporaryDirectory(prefix="provenance-") as tmp:
     base = Path(tmp)
     home, profile, brew = base / "home", base / "profile", base / "brew"
-    for directory in (profile / "home-path/bin", home / ".local/share/mise/shims", brew / "bin"):
+    shims = home / ".local/share/mise/shims"
+    installed_node = home / ".local/share/mise/installs/node/1/bin"
+    for directory in (profile / "home-path/bin", shims, installed_node, brew / "bin"):
         directory.mkdir(parents=True)
     def executable(path):
         path.write_text("#!/bin/sh\n")
         path.chmod(0o755)
     executable(profile / "home-path/bin/task")
     for command in ("node", "npm", "npx", "corepack"):
-        executable(home / ".local/share/mise/shims" / command)
+        executable(shims / command)
+        executable(installed_node / command)
+    mise_binary = profile / "home-path/bin/mise"
+    mise_binary.write_text("#!/bin/sh\n"
+                           '[ "$1 $2" = "which --quiet" ] && [ "$MISE_OFFLINE" = 1 ] && '
+                           '[ "$MISE_NOT_FOUND_AUTO_INSTALL" = 0 ] || exit 2\n'
+                           f'target="{installed_node}/$3"\n'
+                           '[ -x "$target" ] || { echo "not currently active" >&2; exit 1; }\n'
+                           'printf "%s\\n" "$target"\n')
+    mise_binary.chmod(0o755)
     executable(brew / "bin/task")
     brewfile = base / "Brewfile"
     brewfile.write_text("")
     mise = base / "mise.toml"
     mise.write_text('[tools]\nnode = "1"\n')
     path = os.pathsep.join((str(profile / "home-path/bin"), str(home / ".local/share/mise/shims")))
-    declared, issues = provenance.audit(home, profile, [brewfile], mise, path)
+    declared, issues, notices = provenance.audit(home, profile, [brewfile], mise, path)
     assert "task" in declared and "node" in declared and not issues
     duplicate = path + os.pathsep + str(brew / "bin")
-    assert any(item.startswith("task ") and len(providers) == 2
-               for item, providers in provenance.audit(home, profile, [brewfile], mise, duplicate)[1])
-    assert any(item.startswith("node ") and not providers
-               for item, providers in provenance.audit(home, profile, [brewfile], mise, str(profile / "home-path/bin"))[1])
+    assert any(f.label.startswith("task ") and f.state == "duplicate"
+               for f in provenance.audit(home, profile, [brewfile], mise, duplicate)[1])
+    assert provenance.Finding("node [mise]", "missing") in provenance.audit(
+        home, profile, [brewfile], mise, str(profile / "home-path/bin"))[1]
+    assert not provenance.audit(home, profile, [brewfile], mise, path + os.pathsep + str(installed_node))[1]
     for command in ("node", "npm", "npx", "corepack"):
         executable(brew / "bin" / command)
     original_label = provenance.label
@@ -45,15 +58,50 @@ with tempfile.TemporaryDirectory(prefix="provenance-") as tmp:
     with patch.object(provenance, "label", side_effect=fixture_label):
         wrong_path = os.pathsep.join((str(profile / "home-path/bin"), str(brew / "bin")))
         mismatches = provenance.audit(home, profile, [brewfile], mise, wrong_path)[1]
-        assert all((command + " [mise]", ["homebrew"]) in mismatches for command in ("node", "npm", "npx", "corepack"))
+        assert all(provenance.Finding(command + " [mise]", "owner mismatch", ("homebrew",))
+                   in mismatches for command in ("node", "npm", "npx", "corepack"))
+        overlaps = {"node": {"providers": ["mise", "homebrew"], "first": "mise", "reason": "test fixture"}}
+        _, overlap_issues, overlap_notices = provenance.audit(home, profile, [brewfile], mise, duplicate, overlaps)
+        assert not any(f.label == "node [mise]" for f in overlap_issues)
+        assert provenance.Finding("node [mise]", "declared coexistence", ("mise", "homebrew")) in overlap_notices
+        reversed_path = wrong_path + os.pathsep + str(shims)
+        assert provenance.Finding("node [mise]", "duplicate", ("homebrew", "mise")) in provenance.audit(
+            home, profile, [brewfile], mise, reversed_path, overlaps)[1]
+        (installed_node / "node").unlink()
+        _, ahead, notices = provenance.audit(home, profile, [brewfile], mise, duplicate, overlaps)
+        assert provenance.Finding("node [mise]", "shadowed-by-inactive-shim", ("homebrew",)) in ahead
+        _, behind, notices = provenance.audit(home, profile, [brewfile], mise, reversed_path, overlaps)
+        assert provenance.Finding("node [mise]", "owner mismatch", ("homebrew",)) in behind
+        assert provenance.Finding("node [mise]", "inactive-shim", ("mise",)) in notices
     local = home / ".local/bin"
     local.mkdir(parents=True)
     executable(local / "task")
-    assert ("task [nix]", ["user-local"]) in provenance.audit(home, profile, [brewfile], mise, str(local))[1]
+    assert provenance.Finding("task [nix]", "owner mismatch", ("user-local",)) in provenance.audit(
+        home, profile, [brewfile], mise, str(local))[1]
     overlay = base / "Brewfile.overlay"
     overlay.write_text('brew "mosh"\n')
     brewfile.write_text('brew "duti"\n')
-    assert provenance.brew_commands([brewfile, overlay], None)[0] == {"duti", "mosh"}
+    assert provenance.brew_commands([brewfile, overlay], None) == (set(), [provenance.Finding("brew", "missing")])
+
+    cellar = brew / "Cellar"
+    keg = cellar / "duti/1.0"
+    (keg / "bin").mkdir(parents=True)
+    (keg / "INSTALL_RECEIPT.json").write_text(json.dumps({"source": {"tap": "example/tap"}}))
+    executable(keg / "bin/duti-helper")
+    brew_probe = brew / "bin/brew"
+    brew_probe.write_text(f'#!/bin/sh\n[ "$*" = --cellar ] || exit 2\nprintf "%s\\n" "{cellar}"\n')
+    brew_probe.chmod(0o755)
+    brewfile.write_text('brew "example/tap/duti"\nbrew "example/tap/duti"\nbrew "other/tap/duti"\n')
+    assert provenance.brew_commands([brewfile, overlay], str(brew_probe)) == (
+        {"duti-helper"},
+        [provenance.Finding("brew:mosh", "missing"), provenance.Finding("brew:other/tap/duti", "missing")],
+    )
+    (keg / "INSTALL_RECEIPT.json").write_text("{")
+    assert provenance.brew_commands([brewfile], str(brew_probe))[1][0].state == "lookup-error"
+    brew_probe.write_text('#!/bin/sh\necho "Permission denied" >&2\nexit 1\n')
+    assert provenance.brew_commands([brewfile], str(brew_probe))[1] == [
+        provenance.Finding("brew inventory", "lookup-blocked")]
+    brewfile.write_text('brew "duti"\n')
 
     overlay.write_text('brew "steipete/tap/imsg"\ncask "zed" if true # editor\n'
                        'mas "WhatsApp Messenger", id: 310633997\n# setapp "Timing" # time tracking\n# CleanShot X note\n')
