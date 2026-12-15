@@ -29,3 +29,9 @@ Say `[UNKNOWN]` early when evidence is missing. Separate current state from hist
 - When asked to resume one tmux session, target its exact pane. Keep the memory gate active for bulk resume unless the user explicitly requests an override.
 - Human gates: on public lookup sites you may accept cookie or terms banners and enter xj's or family members' contact details into read-only lookup forms; do not persist those details. In logged-in portals, read-only navigation needs no confirmation. Still human-only: CAPTCHA, passwords and 2FA, signing or consenting to legal or financial documents, payments, and sending messages as xj.
 - Status line: `ctx left N%` is the remaining context window, not usage.
+
+## Resource Safety
+
+- Scope file searches to a repository or named directory. Avoid recursive scans of the filesystem root and home directory, including hidden or ignored files. Bound deliberately broad scans to five minutes.
+- Default to at most 16 local workers and cap fan-out at 24 across agents, process pools, and test shards. Give each worker concrete paths. After a quota error, inspect completed work before dispatching more workers.
+- Terminate only processes you started. Report another session's runaway scan to its owner with the PID and elapsed time.

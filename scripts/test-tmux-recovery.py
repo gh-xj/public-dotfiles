@@ -28,6 +28,18 @@ for line, pressure, expected in (
         assert read_memory()["swap_used_gib"] == expected
 with patch.object(r.subprocess, "run", side_effect=OSError):
     assert read_memory() == {"pressure": "unknown", "swap_used_gib": None}
+assert [r.elapsed_seconds(value) for value in ("14:03", "02:17:00", "1-02:00:00", "?")] == [843, 8220, 93600, None]
+sample = {
+    20: (1, 0, "zsh", "", 10000),
+    21: (20, 0, "claude", "", 10000),
+    22: (21, 2.5, "rg", "rg private-argument", 1000),
+    23: (20, 1.5, "rg", "", 999),
+    24: (21, 0, "rg", "", 30),
+    25: (21, 0, "nvim", "", 1000),
+}
+scans = r.long_scans(sample, {"claude"}, {20: "%3"}, 10)
+assert [(scan["pid"], scan["agent_pid"], scan["pane"]) for scan in scans] == [(22, 21, "%3"), (23, None, "%3")]
+assert "private-argument" not in repr(scans)
 
 with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
     root = Path(tmp).resolve()

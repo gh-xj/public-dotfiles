@@ -49,3 +49,8 @@ prefix_rule(
     decision="prompt",
     justification="Deleting untracked files and directories requires explicit authorization.",
 )
+prefix_rule(
+    pattern=[["find", "/usr/bin/find"], ["/", "~"]],
+    decision="forbidden",
+    justification="Scope recursive file searches to a repository or a named directory.",
+)

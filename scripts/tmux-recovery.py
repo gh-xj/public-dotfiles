@@ -296,16 +296,45 @@ def validate_payload(payload):
         raise RecoveryError("invalid checkpoint payload structure") from error
 
 
+def elapsed_seconds(value):
+    days, separator, clock = value.partition("-")
+    pieces = (clock if separator else days).split(":")
+    if len(pieces) not in (2, 3) or not all(part.isdecimal() for part in pieces) or (separator and not days.isdecimal()):
+        return None
+    return (int(days) * 86400 if separator else 0) + sum(
+        int(part) * scale for part, scale in zip(reversed(pieces), (1, 60, 3600)))
+
+
 def process_table():
-    """pid -> (ppid, cpu%, argv0 basename, args) from one `ps`."""
-    out = subprocess.run(["ps", "-Aww", "-o", "pid=,ppid=,pcpu=,args="], capture_output=True, text=True).stdout
+    """pid -> (ppid, cpu%, argv0 basename, args, elapsed seconds) from one ps."""
+    out = subprocess.run(["ps", "-Aww", "-o", "pid=,ppid=,pcpu=,etime=,args="], capture_output=True, text=True).stdout
     table = {}
     for line in out.splitlines():
-        parts = line.split(None, 3)
+        parts = line.split(None, 4)
         if len(parts) >= 3 and parts[0].isdigit() and parts[1].isdigit():
-            args = parts[3] if len(parts) > 3 else ""
-            table[int(parts[0])] = (int(parts[1]), float(parts[2]), os.path.basename(args.split(" ", 1)[0]), args)
+            args = parts[4] if len(parts) > 4 else ""
+            elapsed = elapsed_seconds(parts[3]) if len(parts) > 3 else None
+            table[int(parts[0])] = (int(parts[1]), float(parts[2]), os.path.basename(args.split(" ", 1)[0]), args, elapsed)
     return table
+
+
+def long_scans(table, providers, pane_roots, min_minutes):
+    names = {"rg", "fd", "find", "grep", "ugrep", "ag", "du", "mdfind", "locate"}
+    scans = []
+    for pid, (_, cpu, command, _, elapsed) in table.items():
+        if command not in names or elapsed is None or elapsed < min_minutes * 60:
+            continue
+        ancestor, seen, agent, pane = pid, set(), None, None
+        while ancestor in table and ancestor not in seen:
+            seen.add(ancestor)
+            if table[ancestor][2] in providers and agent is None:
+                agent = ancestor
+            if ancestor in pane_roots and pane is None:
+                pane = pane_roots[ancestor]
+            ancestor = table[ancestor][0]
+        scans.append({"pid": pid, "elapsed_seconds": elapsed, "cpu": cpu, "command": command,
+                      "agent_pid": agent, "pane": pane})
+    return sorted(scans, key=lambda scan: (-scan["elapsed_seconds"], scan["pid"]))
 
 
 def subtree(table, root):
@@ -672,6 +701,11 @@ class Engine:
                               "command": parts[4].split(" ", 1)[0]})
         return sorted(found, key=lambda o: -o["cpu"])
 
+    def scans(self, min_minutes=10):
+        panes = self.panes("pane_id", "pane_pid")
+        roots = {int(row["pane_pid"]): row["pane_id"] for row in panes if row["pane_pid"].isdigit()}
+        return long_scans(process_table(), set(self.providers) | BUILTINS.keys(), roots, min_minutes)
+
 
 def main():
     if sys.argv[1:] == ["_park"]:
@@ -707,6 +741,8 @@ def main():
     ahead.add_argument("--bundle", type=Path, help="also write a small lag-evidence file into this directory")
     sub.add_parser("status", help="verify stored checkpoints; exit 1 if any is corrupt")
     sub.add_parser("orphans", help="processes that outlived their tmux pane (report only)")
+    scans = sub.add_parser("scans", help="report long-running file walks and identify their agent ancestry")
+    scans.add_argument("--min-minutes", type=int, default=10)
     args = parser.parse_args()
     try:
         if args.keep_newest < 1 or args.keep_days < 1:
@@ -742,6 +778,10 @@ def main():
             failed = bool(result["invalid"])
         elif args.command == "orphans":
             result = engine.orphans()
+        elif args.command == "scans":
+            if args.min_minutes < 1:
+                raise RecoveryError("scan age must be positive")
+            result = {"scans": engine.scans(args.min_minutes)}
         else:
             name = getattr(args, "session", None)
             payload = engine.capture(name)

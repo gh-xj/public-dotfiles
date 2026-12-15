@@ -14,6 +14,7 @@ tmux-recovery restore FILE [--apply] [--prefix recovered-]
 tmux-recovery resume [--pane %N | --all [--max 10] [--delay 5]]
 tmux-recovery preflight [--bundle DIR]        # before a planned reboot
 tmux-recovery orphans                         # processes that outlived their pane
+tmux-recovery scans [--min-minutes 10]        # report long-running file searches
 tmux-recovery status                          # re-verify every stored checkpoint (exit 1 if corrupt)
 ```
 
@@ -76,6 +77,10 @@ server and whose `TMUX_PANE` no longer exists; it only reports (busy ones are
 also noted in `recovery.log`), and killing stays with the human.
 
 ## Trusted provider adapters
+
+`scans` reports the executable name, PID, elapsed time, and agent ancestry
+of long-running file searches. The pane ID appears when the process belongs
+to this tmux server. Give the PID and duration to the process owner.
 
 Built-ins use `claude --resume <id>` and `codex resume <id>`, without approval or
 sandbox bypass flags. `--adapters /path/to/adapters.json` or `.toml` loads a local

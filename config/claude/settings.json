@@ -24,7 +24,15 @@
       "Edit(//**/.env.local)",
       "Edit(//**/*.pem)",
       "Edit(//**/*.key)",
-      "Edit(//**/secrets/**)"
+      "Edit(//**/secrets/**)",
+      "Bash(find / *)",
+      "Bash(find ~ *)",
+      "Bash(find ~/ *)",
+      "Bash(find $HOME *)",
+      "Bash(find \"$HOME\" *)",
+      "Bash(du * /)",
+      "Bash(du * ~)",
+      "Bash(du * $HOME)"
     ],
     "defaultMode": "bypassPermissions"
   },

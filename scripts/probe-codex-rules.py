@@ -18,6 +18,8 @@ CASES = (
     (("git", "push", "-f"), "prompt"),
     (("git", "reset", "--hard"), "prompt"),
     (("git", "clean", "-fd"), "prompt"),
+    (("find", "/", "-name", "fixture"), "forbidden"),
+    (("find", "~", "-name", "fixture"), "forbidden"),
 )
 
 
@@ -114,7 +116,8 @@ stream_max_retries = 0
 
 def main():
     print(subprocess.check_output([CODEX, "--version"], text=True).strip())
-    for command, expected in (*CASES, (("git", "push", "--force-with-lease"), None), (("git", "status"), None)):
+    for command, expected in (*CASES, (("git", "push", "--force-with-lease"), None), (("git", "status"), None),
+                              (("find", ".", "-name", "fixture"), None)):
         result = subprocess.check_output([CODEX, "execpolicy", "check", "--rules", RULES, "--", *command], text=True)
         assert json.loads(result).get("decision") == expected, (command, result)
     for bypass in (False, True):
