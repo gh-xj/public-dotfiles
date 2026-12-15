@@ -13,14 +13,16 @@ buildGoModule rec {
 
   vendorHash = "sha256-97TzBn+JtSjCkA0CORFE8Rb8OGKg7qBJsEFEnBut8Kk=";
 
-  # Keep completion-note failures from closing tasks until the next upstream release.
-  patches = [ ./work-cli-done-note.patch ];
+  # Lossless store rewrite (subsumes the earlier done-note fix): untouched keys are kept byte for byte,
+  # fields are declared in config.yaml, claims live on the item, plus ask/answer, check, brief, board.
+  # upstream-pending: 2026-12-14-work-cli-lossless-store (see .upstream/). Drop when upstream ships it.
+  patches = [ ./work-cli-lossless-store.patch ];
 
   subPackages = [ "cmd/work" ];
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/gh-xj/work-cli/internal/workcli.appVersion=v${version}-done-note-fix"
+    "-X github.com/gh-xj/work-cli/internal/workcli.appVersion=v${version}-lossless-store"
   ];
 
   meta = {
