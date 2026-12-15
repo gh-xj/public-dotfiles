@@ -100,6 +100,21 @@ generation. Only a clean live checkout can move to the reviewed tip. Use a
 fast-forward if possible and coordinate a divergent branch move with its
 owner. Live links can expose conflict markers as soon as a checkout changes.
 
+Never run `git pull` or `git rebase` in the live checkout; a global
+`pull.rebase = true` makes a plain pull rebase in place. Before replaying,
+compare `git rev-list --count origin/main..BRANCH` with the expected overlay
+commit count. A much larger number means upstream rewrote history: transplant
+only the overlay commits with `git rebase --onto origin/main BRANCH~N BRANCH`
+and re-pin the downstream lock. Move the live checkout with
+`git reset --keep NEW_SHA` after `git status --porcelain` is empty. Do not use
+`--autostash`, which turns staged changes into unstaged ones; use
+`stash push --include-untracked`, `stash apply --index`, then check
+`git diff --cached --stat`. `git branch -f B` fails while B is checked out
+elsewhere; use `git -C THAT_WORKTREE merge --ff-only`. After the move, update
+the downstream lock and `nix eval` load-bearing `xj.publicDotfiles` options,
+since an upstream default flip does not conflict. Keep a bridge commit until
+`origin/main` contains the change, and let one session own the overlay branch.
+
 ## Migration checklist
 
 1. Move the local host into the private flake; import the public module rather
