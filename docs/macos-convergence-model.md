@@ -30,8 +30,8 @@ conflict check, not a lock against an editor writing after the final check. A pe
 Not synced: TCC/GUI consent, current input source, displays and other hardware
 state, app sessions/databases, or account-bound preferences. Raycast hotkeys,
 extensions, and Script Command registration stay in Raycast Cloud Sync or a
-manual `.rayconfig` export. The root script owns software-update policy,
-including `AutomaticallyInstallMacOSUpdates = false`; agents never run it.
+manual `.rayconfig` export. Software-update policy is root-owned and outside this
+repo; agents never change it.
 
 Use supported preferences or named Accessibility controls for app changes.
 Confirm the value after reopening the app. Keep local app databases under the
