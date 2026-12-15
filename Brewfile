@@ -11,6 +11,7 @@ cask "font-symbols-only-nerd-font" # needs: Ghostty and Zed fonts
 cask "font-recursive-mono-nerd-font" # needs: RecMono* Nerd Font in Ghostty and Zed
 cask "font-monaspace" # needs: Zed buffer font
 cask "ghostty" # needs: .config/ghostty
+cask "rex-app" # needs: .config/rex
 cask "zed" # needs: .config/zed
 cask "karabiner-elements" # needs: .config/karabiner
 cask "amethyst" # needs: .config/amethyst

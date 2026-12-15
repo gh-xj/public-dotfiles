@@ -78,6 +78,7 @@ in
       "tmux/user.conf" = publicDotfilesDelivery.mkRepoFile ".tmux.conf";
     } // lib.optionalAttrs pkgs.stdenv.isDarwin {
       "ghostty/user.conf" = publicDotfilesDelivery.mkRepoFile ".config/ghostty/config";
+      "rex/init.lua" = publicDotfilesDelivery.mkRepoFile ".config/rex/init.lua";
       "ghostty/window-selectors.generated.conf".text = generatedGhosttyWindowSelectors;
     };
 
