@@ -176,12 +176,15 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
         assert custom.restore(only, apply=True, prefix="adapter-")["restored"] == ["adapter-project one"]
         parked_pane = custom.field("adapter-project one:3", "pane_id")
         assert not marker.exists(), "restore must start nothing"
-        assert custom.resume(current=parked_pane)["started"] == [parked_pane]
+        startup = custom.field(parked_pane, "pane_start_command")
+        resumed = custom.resume(current=parked_pane)
+        assert resumed["started"] == [parked_pane], (startup, resumed)
         for _ in range(50):
             if marker.exists(): break
             time.sleep(0.02)
         assert marker.read_text() == "codex-test-1"
-        assert custom.exists("adapter-project one"), "exited resumed command must leave visible recovery state"
+        assert custom.field(parked_pane, "pane_dead") == "0"
+        assert custom.field(parked_pane, "pane_start_command").endswith(" -l")
         # A pane at a plain shell prompt gets the command typed; a busy pane is skipped.
         shell_pane = tmux("new-window", "-d", "-t", "project one:9", "-c", root, "-P", "-F", "#{pane_id}", "bash", "--norc", "--noprofile")
         marker.unlink()
@@ -220,10 +223,13 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
         report = flaky.resume(everything=True, delay=0)
         assert report["started"] == [dead] and report["failed"] == [{"pane": gone, "reason": "tmux operation failed"}], report
         for _ in range(50):
-            if here.exists() and flaky.field(dead, "pane_dead") == "1": break
+            if here.exists(): break
             time.sleep(0.02)
         assert here.read_text() == str(workdir)
-        # The resumed command exited, so the pane is dead again: typed keys would be lost, so it is respawned.
+        # An adapter exits back into the existing login shell. Resume it again
+        # without respawning and verify the shell process stays the same.
+        assert flaky.field(dead, "pane_dead") == "0"
+        login_pid = flaky.field(dead, "pane_pid")
         here.unlink()
         flaky.panes = listed
         assert flaky.resume(current=dead)["started"] == [dead]
@@ -231,7 +237,21 @@ with tempfile.TemporaryDirectory(prefix="recovery-fixture-") as tmp:
             if here.exists(): break
             time.sleep(0.02)
         assert here.read_text() == str(workdir)
+        assert flaky.field(dead, "pane_pid") == login_pid
         assert [p["cwd"] for p in flaky.capture("dead-project one")["sessions"][0]["windows"][0]["panes"]] == [str(workdir)]
+
+        assert custom.restore(moved, apply=True, prefix="unmarked-")["restored"]
+        unmarked = custom.field("unmarked-project one:3", "pane_id")
+        tmux("set-option", "-pu", "-t", unmarked, r.RESUME)
+        assert not custom.resume(current=unmarked)["shells"]
+        assert custom.field(unmarked, "pane_start_command").endswith(" _park")
+        custom_rows = custom.panes
+        custom.panes = lambda *fields: [row for row in custom_rows(*fields) if row["pane_id"] == unmarked]
+        assert custom.resume(everything=True, delay=0)["shells"] == [unmarked]
+        assert custom.field(unmarked, "pane_current_path") == str(workdir)
+        assert custom.field(unmarked, "pane_start_command").endswith(" -l")
+        assert not custom.resume(everything=True, delay=0)["shells"]
+        custom.panes = custom_rows
         # A parked pane whose server is too busy to answer still gets a shell instead of a traceback.
         login = root / "login-shell"
         login.write_text(f"#!/bin/sh\necho \"$1\" > {shlex.quote(str(root / 'parked-shell'))}\n")

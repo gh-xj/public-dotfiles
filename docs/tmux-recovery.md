@@ -54,9 +54,11 @@ prompt (Enter starts the default shell).
 
 `resume` is the only thing that starts programs: in the current pane, or with
 `--all` every pane staggered by `--delay` seconds so a reboot does not recreate
-the overload. Panes at a prompt start; parked or dead ones respawn in their
-start directory. Busy panes are skipped, failed ones listed (exit 1). Agents
-resume via their adapter, otherwise a document opens with `nvim -- <path>`.
+the overload. Parked or dead panes start a login shell in their original
+directory. Agents resume through their adapter and documents open with
+`nvim -- <path>`. When either exits, the login shell stays open. With `--all`,
+parked or dead panes without a recording start a shell and appear in `shells`.
+Busy panes are skipped. Failed starts are listed and return exit 1.
 
 `preflight` reads Claude Code's own session state when available and falls back
 to the 5% process-tree CPU heuristic for other providers. It exits nonzero for

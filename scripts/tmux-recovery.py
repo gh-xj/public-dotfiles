@@ -515,42 +515,74 @@ class Engine:
         self.tmux("set-option", "-u", "-t", sid, "renumber-windows")  # only held off while windows are placed
         self.tmux("select-window", "-t", active_window)
 
+    def wait_for_shell(self, pane, shell):
+        deadline = time.monotonic() + 6
+        fmt = "#{pane_id}" + SEP + "#{pane_dead}" + SEP + "#{pane_current_command}"
+        while time.monotonic() < deadline:
+            actual, dead, command = self.tmux("display-message", "-p", "-t", pane, fmt).split(SEP)
+            if actual != pane or dead == "1":
+                break
+            if command.lstrip("-") == Path(shell).name:
+                return True
+            time.sleep(0.05)
+        return False
+
     def resume(self, everything=False, delay=5.0, current=None):
-        """Start recorded agents/editors in panes that are idle: never anything already running."""
-        rows = self.panes("pane_id", "pane_dead", "pane_current_command", "pane_start_command", "pane_current_path",
+        """Start shells in parked panes and replay only declared adapter or editor commands."""
+        rows = self.panes("pane_id", "pane_pid", "pane_dead", "pane_current_command", "pane_start_command", "pane_current_path",
                           "pane_start_path", RESUME, DOCUMENT)
-        started, skipped, failed = [], [], []
+        started, shells, skipped, failed = [], [], [], []
         for row in rows:
-            if not (everything or row["pane_id"] == current) or not (row[RESUME] or row[DOCUMENT]):
+            pane = row["pane_id"]
+            if not (everything or pane == current):
                 continue
             # A dead pane ignores typed keys and has no current path, so it is respawned like a parked one.
-            respawn = row["pane_dead"] == "1" or row["pane_start_command"].rstrip('"').endswith("_park")
-            if not (respawn or row["pane_current_command"].lstrip("-") in SHELLS):
-                skipped.append({"pane": row["pane_id"], "reason": "not at a shell prompt"})
+            at_shell = row["pane_current_command"].lstrip("-") in SHELLS
+            dead = row["pane_dead"] == "1"
+            parked = not dead and not at_shell and re.search(r'tmux-recovery\.py"? _park"?$', row["pane_start_command"])
+            respawn = dead or parked
+            shell_only = not (row[RESUME] or row[DOCUMENT])
+            if shell_only and not (everything and respawn):
+                continue
+            if not (respawn or at_shell):
+                skipped.append({"pane": pane, "reason": "not at a shell prompt"})
                 continue
             provider, _, sid = row[RESUME].partition(" ")
-            if row[RESUME] and provider in self.providers and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}", sid):
+            if shell_only:
+                argv = []
+            elif row[RESUME] and provider in self.providers and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}", sid):
                 argv = [sid if a == "{session_id}" else a for a in self.providers[provider]["argv"]]
             elif row[DOCUMENT]:
                 argv = ["nvim", "--", row[DOCUMENT]]
             else:
-                skipped.append({"pane": row["pane_id"], "reason": "no usable adapter"})
+                skipped.append({"pane": pane, "reason": "no usable adapter"})
                 continue
-            if started and everything:
+            if (started or shells) and everything:
                 time.sleep(delay)
             try:
                 if respawn:
+                    if parked:
+                        process = subprocess.run(["ps", "-ww", "-p", row["pane_pid"], "-o", "command="],
+                                                 capture_output=True, text=True)
+                        if process.returncode:
+                            raise RecoveryError("parked process disappeared")
+                        if not re.search(r'tmux-recovery\.py _park\s*$', process.stdout):
+                            skipped.append({"pane": pane, "reason": "pane left recovery prompt"})
+                            continue
                     cwd = row["pane_start_path"] or row["pane_current_path"] or str(Path.home())
-                    self.tmux("respawn-pane", "-k", "-t", row["pane_id"], "-c", cwd,
-                              self.tmux("show-options", "-gv", "default-shell"), "-ic", shlex.join(argv))
-                else:
-                    self.tmux("send-keys", "-t", row["pane_id"], "-l", shlex.join(argv))
-                    self.tmux("send-keys", "-t", row["pane_id"], "Enter")
+                    shell = self.tmux("show-options", "-Aqv", "-t", pane, "default-shell")
+                    self.tmux("respawn-pane", *(["-k"] if parked else []), "-t", pane, "-c", cwd, shell, "-l")
+                    if not self.wait_for_shell(pane, shell):
+                        failed.append({"pane": pane, "reason": "shell did not start"})
+                        continue
+                if argv:
+                    self.tmux("send-keys", "-t", pane, "-l", shlex.join(argv))
+                    self.tmux("send-keys", "-t", pane, "Enter")
             except RecoveryError:  # e.g. the pane closed after listing; the rest still start
-                failed.append({"pane": row["pane_id"], "reason": "tmux operation failed"})
+                failed.append({"pane": pane, "reason": "tmux operation failed"})
                 continue
-            started.append(row["pane_id"])
-        return {"started": started, "skipped": skipped, "failed": failed}
+            (shells if shell_only else started).append(pane)
+        return {"started": started, "shells": shells, "skipped": skipped, "failed": failed}
 
     def preflight(self, bundle=None):
         """Before a reboot: fail closed on active agents and unsaved or blocked editors."""
