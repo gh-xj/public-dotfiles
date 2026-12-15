@@ -28,6 +28,7 @@ python3 scripts/test-agent-guard.py
 python3 scripts/test-agent-status.py
 python3 scripts/test-apfs-size.py
 python3 scripts/test-macos-settings.py
+python3 scripts/test-karabiner.py
 python3 scripts/test-provenance.py
 python3 scripts/test-public-control.py "$generation"
 python3 scripts/test-check-guards.py

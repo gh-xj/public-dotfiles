@@ -29,6 +29,12 @@ cannot drift. The source IDs are `com.apple.keylayout.US` and the personal
 default `com.apple.inputmethod.SCIM.Shuangpin`; change the latter in both files
 if another CJK source is preferred.
 
+Use the separate U.S. and CJK sources in System Settings. The IME's internal
+Shift-English mode keeps the same system source ID, so the Karabiner rules
+cannot distinguish its two modes. A Shift tap must finish within 300 ms.
+Overlapping the two Shift keys cancels the tap. Commit composition before
+using `jk` to return to NORMAL mode.
+
 ## Invariants
 
 - End every `to_if_alone` that selects an input source with a key event.
@@ -48,10 +54,17 @@ if another CJK source is preferred.
 - Do not switch sources from a Claude Code status line. Its mode updates are
   debounced and can be cancelled by later updates.
 
+Claude Code's insert-mode remaps receive keys after the IME. Commit text
+first or use the Karabiner bindings to change source before the app handles
+the key. Use right Shift to select Shuangpin directly.
+
 ## Debugging
 
 - Synthetic keystrokes can bypass Karabiner. Validate with the physical keys.
 - Inspect the current source in Karabiner-EventViewer.
+- If the menu shows the CJK source but typing stays English after refocusing,
+  compare the IME process uptime with recent macOS text-input logs. A
+  `sample <pid> 2 -mayDie` can show a blocked input extension.
 - Before saving, run
   `karabiner_cli --lint-complex-modifications .config/karabiner/assets/complex_modifications/xjm-rules.json`.
 - A successful reload appears as `core_configuration is updated` in
@@ -77,7 +90,8 @@ human-approved machine operation.
 
 ## Validation
 
-After changing the rules, run `task check`, then test by hand:
+After changing the rules, run `task check` to compare the mirrored CJK rules
+and validate their actions. Then test with physical keys:
 
 1. With Shuangpin active, tap left Shift repeatedly; U.S. stays selected.
 2. Tap right Shift and type pinyin immediately; candidates appear.
