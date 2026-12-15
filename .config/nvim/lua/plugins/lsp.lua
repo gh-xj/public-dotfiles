@@ -18,6 +18,7 @@ local disable_type_acquisition = vim.g.xj_vtsls_disable_type_acquisition
 if type(disable_type_acquisition) == "boolean" then
   typescript.disableAutomaticTypeAcquisition = disable_type_acquisition
 end
+local blink_event = vim.g.xj_blink_load_event
 
 return {
   {
@@ -113,6 +114,9 @@ return {
   -- tmux owns Ctrl-Space (pane zoom), so Ctrl-n opens the menu when it is closed.
   {
     "saghen/blink.cmp",
+    event = type(blink_event) == "string" and blink_event ~= "" and function()
+      return { blink_event }
+    end or nil,
     opts = {
       keymap = {
         ["<C-n>"] = {

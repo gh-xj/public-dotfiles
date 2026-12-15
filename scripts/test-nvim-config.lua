@@ -113,3 +113,16 @@ clients = {}
 assert(not symbols.cond() and loaded == 1)
 vim.lsp.get_clients = get_clients
 print("Neovim performance override fixtures passed")
+
+local function blink()
+  return plugin("lsp", "saghen/blink.cmp")
+end
+assert(blink().event == nil)
+vim.g.xj_blink_load_event = "VeryLazy"
+assert(vim.deep_equal(blink().event(), { "VeryLazy" }))
+vim.g.xj_blink_load_event = "InsertEnter"
+assert(vim.deep_equal(blink().event(), { "InsertEnter" }))
+vim.g.xj_blink_load_event = false
+assert(blink().event == nil)
+assert(blink().opts.keymap["<C-n>"][2] == "fallback")
+print("Neovim Blink prewarm and restore fixtures passed")

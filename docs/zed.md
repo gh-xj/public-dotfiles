@@ -68,6 +68,7 @@ Omit or `unlet` a setting to inherit the LazyVim behavior.
 | `let g:xj_vtsls_disable_type_acquisition = v:true` | Skips automatic typings downloads. JavaScript projects that rely on downloaded typings can lose type information. |
 | `let g:xj_markdown_highlight_max_bytes = 32768` | Stops standalone Tree-sitter highlighting when a Markdown buffer of this size attaches. The renderer stays available. Use `0` to retain highlighting at any size. |
 | `let g:xj_go_auto_lint = v:false` | Disables automatic Go lint. Use `:LintGo` for an explicit run. |
+| `let g:xj_blink_load_event = 'VeryLazy'` | Prewarms completion after startup. A custom Lazy event is also accepted. Use `v:false` to restore the upstream insert and command-line events. |
 
 These are opt-in examples. Project diagnostics and editing workloads determine
 which settings are useful on a particular machine.
