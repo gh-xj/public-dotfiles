@@ -32,8 +32,10 @@ if another CJK source is preferred.
 Use the separate U.S. and CJK sources in System Settings. The IME's internal
 Shift-English mode keeps the same system source ID, so the Karabiner rules
 cannot distinguish its two modes. A Shift tap must finish within 300 ms.
-Overlapping the two Shift keys cancels the tap. Commit composition before
-using `jk` to return to NORMAL mode.
+Overlapping the two Shift keys cancels the tap. Turn off the IME's own Shift
+toggle. Commit composition before using `jk` to return to NORMAL mode: the IME
+eats the Esc but the source still switches. Tests that select sources change
+the live source, so restore it afterwards.
 
 ## Invariants
 
@@ -63,8 +65,11 @@ the key. Use right Shift to select Shuangpin directly.
 - Synthetic keystrokes can bypass Karabiner. Validate with the physical keys.
 - Inspect the current source in Karabiner-EventViewer.
 - If the menu shows the CJK source but typing stays English after refocusing,
-  compare the IME process uptime with recent macOS text-input logs. A
-  `sample <pid> 2 -mayDie` can show a blocked input extension.
+  compare the IME process uptime (`ps -o etime= -p PID`) with recent macOS
+  text-input logs
+  (`log show --last 20m --style compact --predicate 'subsystem BEGINSWITH "com.apple.TextInput"'`).
+  A `sample <pid> 2 -mayDie` can show a blocked input extension; under heavy
+  load or swap, a reboot is the cheapest fix.
 - Before saving, run
   `karabiner_cli --lint-complex-modifications .config/karabiner/assets/complex_modifications/xjm-rules.json`.
 - A successful reload appears as `core_configuration is updated` in

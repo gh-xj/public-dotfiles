@@ -18,6 +18,7 @@ alias ..='cd ..'
 alias -- -='cd -'
 # eza 0.23 can block on a non-tty stdin even without --stdin. Agent background
 # shells may inherit an open socket, while these aliases never consume stdin.
+# Agent CLIs snapshot aliases at session start; restart them after a change.
 alias ls='eza --group-directories-first --git --icons </dev/null'
 alias tree='eza --tree --level=3 --icons </dev/null'
 alias lg='lazygit'
