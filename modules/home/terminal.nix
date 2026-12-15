@@ -42,6 +42,11 @@ let
       RESUME_ENGINE=(python3 ${../../scripts/tmux-recovery.py}${lib.optionalString (recoveryAdapters != null) " --adapters ${lib.escapeShellArg recoveryAdapters}"})
     '' + builtins.readFile ../../scripts/tmux-pane-reopen.sh;
   };
+  lane = pkgs.writeShellApplication {
+    name = "lane";
+    runtimeInputs = [ pkgs.python3 tmuxPkg ];
+    text = ''exec python3 ${../../scripts/lane.py} "$@"'';
+  };
   easyjumpTmux = pkgs.tmuxPlugins.mkTmuxPlugin {
     pluginName = "easyjump";
     path = "easyjump.tmux";
@@ -61,7 +66,7 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    home.packages = [ paneReopen ];
+    home.packages = [ paneReopen lane ];
 
     # HM's base config uses mkBefore (500), plugins use normal order (1000),
     # and extraConfig uses mkAfter (1500). PATH must precede plugin execution.

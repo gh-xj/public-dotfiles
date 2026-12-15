@@ -19,6 +19,7 @@ python3 scripts/verify-generated-links.py "$generation" \
   --map "/Users/example/public-dotfiles=$repo_root"
 python3 scripts/test-agent-status.py
 python3 scripts/test-apfs-size.py
+python3 scripts/test-lane.py
 python3 scripts/test-macos-settings.py
 python3 scripts/test-provenance.py
 python3 scripts/test-public-control.py "$generation"
