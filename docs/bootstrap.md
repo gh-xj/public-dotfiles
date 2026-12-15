@@ -1,7 +1,6 @@
 # Bootstrap a fresh Mac with the public baseline
 
-This is the canonical public-only sequence. For an existing nix-darwin work
-Mac, use [the migration runbook](migrate-work-mac.md) instead. Run all commands
+This is the canonical public-only sequence. Run all commands
 as the logged-in user unless a step says **human only**; this public flow has no
 sudo step.
 

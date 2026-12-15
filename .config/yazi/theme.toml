@@ -1,7 +1,7 @@
 [flavor]
 use = "catppuccin-latte"
 light = "catppuccin-latte"
-dark = "dracula"
+dark = "catppuccin-latte"
 
 [mgr]
 border_style    = { fg = "#61afef" }
