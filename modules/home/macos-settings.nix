@@ -13,7 +13,7 @@ let
   };
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable && pkgs.stdenv.isDarwin) {
     home.packages = [ tool ];
 
     home.activation.macosSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] ''

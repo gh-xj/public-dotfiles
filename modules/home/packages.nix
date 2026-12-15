@@ -17,7 +17,9 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ pkgs.mise ] ++ lib.concatMap (name: packageSets.${name} pkgs) cfg.packageSets;
+    # Sets are shared across platforms; drop members the host platform cannot run (blueutil, whisper-cpp on some systems).
+    home.packages = [ pkgs.mise ] ++ lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform)
+      (lib.concatMap (name: packageSets.${name} pkgs) cfg.packageSets);
     xdg.configFile."mise/config.toml" = publicDotfilesDelivery.mkRepoFile "config/mise/config.toml";
     xdg.configFile."mise/mise.lock" = publicDotfilesDelivery.mkRepoFile "config/mise/mise.lock";
   };

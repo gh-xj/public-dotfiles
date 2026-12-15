@@ -11,15 +11,14 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    home.packages = [
-      (pkgs.writeShellApplication {
-        name = "apfs-size";
-        runtimeInputs = [ pkgs.python3 ];
-        text = ''exec python3 ${../../scripts/apfs-size.py} "$@"'';
-      })
-    ];
-    home.file = {
+    home.packages = lib.optional pkgs.stdenv.isDarwin (pkgs.writeShellApplication {
+      name = "apfs-size";
+      runtimeInputs = [ pkgs.python3 ];
+      text = ''exec python3 ${../../scripts/apfs-size.py} "$@"'';
+    });
+    home.file = lib.optionalAttrs pkgs.stdenv.isDarwin {
       ".amethyst.yml" = mkRepoFile ".config/amethyst/amethyst.yml";
+    } // {
       "Taskfile.yml" = mkGeneratedText ''
         # Generated: common tasks plus the configured dotfiles owner.
         version: "3"
@@ -49,20 +48,21 @@ in
 
     xdg.configFile = {
       "bat" = mkRepoTree ".config/bat";
-      "amethyst" = mkRepoTree ".config/amethyst";
-      "karabiner" = mkRepoTree ".config/karabiner";
       "lazygit" = mkRepoTree ".config/lazygit";
       "nvim" = mkRepoTree ".config/nvim";
       "opencode" = mkRepoTree ".config/opencode";
+      "starship.toml" = mkRepoFile ".config/starship.toml";
+      "yazi" = mkRepoTree ".config/yazi";
+    } // lib.optionalAttrs pkgs.stdenv.isDarwin {
+      "amethyst" = mkRepoTree ".config/amethyst";
+      "karabiner" = mkRepoTree ".config/karabiner";
       "raycast/scripts" = mkRepoTree ".config/raycast/scripts";
       "xj_public_raycast_scripts" = mkRepoTree ".config/raycast/scripts";
-      "starship.toml" = mkRepoFile ".config/starship.toml";
       "zed/settings.json" = mkRepoFile ".config/zed/settings.json";
       "zed/keymap.json" = mkRepoFile ".config/zed/keymap.json";
       "zed/tasks.json" = mkRepoFile ".config/zed/tasks.json";
       "zed/snippets/markdown.json" = mkRepoFile ".config/zed/snippets/markdown.json";
       "zed/themes/xj-one-theme.json" = mkRepoFile ".config/zed/themes/xj-one-theme.json";
-      "yazi" = mkRepoTree ".config/yazi";
     };
   };
 }

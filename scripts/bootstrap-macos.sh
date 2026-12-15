@@ -77,18 +77,18 @@ parse_args() {
 }
 
 host_system() {
-  case "$(uname -m)" in
-    arm64) printf '%s\n' aarch64-darwin ;;
-    x86_64) printf '%s\n' x86_64-darwin ;;
-    *) die "unsupported macOS architecture: $(uname -m)" ;;
+  case "$(uname -s)/$(uname -m)" in
+    Darwin/arm64) printf '%s\n' aarch64-darwin ;;
+    Darwin/x86_64) printf '%s\n' x86_64-darwin ;;
+    Linux/x86_64) printf '%s\n' x86_64-linux ;;
+    *) die "unsupported platform: $(uname -s)/$(uname -m)" ;;
   esac
 }
 
 preflight() {
-  [ "$(uname -s)" = Darwin ] || die "this bootstrap supports macOS only"
   host_platform="$(host_system)"
   have_cmd git || die "missing required command: git"
-  have_cmd zsh || die "missing required command: zsh"
+  [ "$host_platform" = x86_64-linux ] || have_cmd zsh || die "missing required command: zsh"
   info "Home Manager target: $target_user at $target_home ($host_platform)"
 }
 
@@ -219,7 +219,11 @@ main() {
   fi
 
   apply_home_manager "$flake_dir"
-  info "Home Manager and macOS settings apply complete; next run: task apps"
+  if [ "$host_platform" = x86_64-linux ]; then
+    info "Home Manager apply complete"
+  else
+    info "Home Manager and macOS settings apply complete; next run: task apps"
+  fi
 }
 
 main "$@"

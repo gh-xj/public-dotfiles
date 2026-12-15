@@ -70,6 +70,7 @@ in
         set-environment -g PATH "${tmuxServerPath}"
       '';
       "tmux/user.conf" = publicDotfilesDelivery.mkRepoFile ".tmux.conf";
+    } // lib.optionalAttrs pkgs.stdenv.isDarwin {
       "ghostty/user.conf" = publicDotfilesDelivery.mkRepoFile ".config/ghostty/config";
       "ghostty/window-selectors.generated.conf".text = generatedGhosttyWindowSelectors;
     };
@@ -97,7 +98,7 @@ in
       # atuin, fzf-tab, autosuggestions and starship are all simply absent with
       # nothing reporting a fault. Naming the shell here makes panes correct
       # before anyone runs chsh, and keeps them correct regardless of it.
-      shell = "/bin/zsh";
+      shell = if pkgs.stdenv.isDarwin then "/bin/zsh" else "${pkgs.zsh}/bin/zsh";
       terminal = "tmux-256color";
       plugins = [
         fzfTmuxUrl
@@ -114,7 +115,7 @@ in
     };
 
     programs.ghostty = {
-      enable = true;
+      enable = pkgs.stdenv.isDarwin;
       package = null;
       settings = {
         command = "${tmuxPkg}/bin/tmux new-session -A -s main";
