@@ -1,4 +1,5 @@
-pkgs: [
+pkgs:
+let plugins = import ./zsh-plugins.nix pkgs; in [
   pkgs.bash
   pkgs.bat
   pkgs.btop
@@ -22,9 +23,9 @@ pkgs: [
   pkgs."yq-go"
   pkgs.zoxide
   pkgs.zsh
-  pkgs."zsh-autopair"
+  plugins.autopair
   pkgs."zsh-autosuggestions"
   pkgs."zsh-fzf-tab"
   pkgs."zsh-syntax-highlighting"
-  pkgs."zsh-vi-mode"
+  plugins.viMode
 ]
