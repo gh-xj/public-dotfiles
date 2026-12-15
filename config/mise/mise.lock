@@ -69,7 +69,7 @@ version = "2.0.2"
 backend = "npm:@jackwener/opencli"
 
 [[tools."npm:@larksuite/cli"]]
-version = "1.0.98"
+version = "1.0.100"
 backend = "npm:@larksuite/cli"
 
 [[tools."npm:@playwright/cli"]]
