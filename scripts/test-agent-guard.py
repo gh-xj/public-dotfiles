@@ -33,6 +33,23 @@ for name, event in (("claude", "claude"), ("codex", "codex")):
     assert commands == [f"agent-session {event} start", "agent-guard session-start"], commands
 print("Claude and Codex run agent-guard session-start after agent-session")
 
+assert guard.masks_gate_status("task check | tail -40")
+assert guard.masks_gate_status("go test ./... 2>&1 | tail -80")
+assert guard.masks_gate_status("cd fixtures && npm run typecheck | tee check.log")
+assert guard.masks_gate_status("printf ok; cargo clippy |& /usr/bin/head")
+assert not guard.masks_gate_status("git log | head")
+assert not guard.masks_gate_status("printf '%s\\n' 'task check | tail'")
+assert not guard.masks_gate_status("cat <<'TEXT'\ntask check | tail\nTEXT")
+assert not guard.masks_gate_status("set -o pipefail; task check | tail")
+assert not guard.masks_gate_status("task check > gate.log && git diff | tail")
+assert not guard.masks_gate_status("task check | tail 'unclosed")
+for name, key in (("Bash", "command"), ("exec_command", "cmd")):
+    result = subprocess.run([sys.executable, str(repo / "scripts/agent-guard.py"), "pre-tool"],
+                            input=json.dumps({"tool_name": name, "tool_input": {key: "task check | tail"}}),
+                            capture_output=True, text=True)
+    assert result.returncode == 2 and "pipefail" in result.stderr
+print("agent-guard blocks simple masked verification and keeps read-only inspection pipelines")
+
 with tempfile.TemporaryDirectory(prefix="agent-guard-") as tmp:
     root = Path(tmp).resolve()
     link = root / "localtime"

@@ -61,6 +61,8 @@ files, and files under `secrets/`. Use `.env.example` for shared templates.
 In non-interactive `zsh -c` tool commands, the Claude or Codex environment
 marker lets unmatched globs and words starting with `=` pass as literals.
 Interactive shells and script files keep their usual zsh options.
+The shared pre-tool guard asks for `pipefail` when a recognized verification
+command pipes into an output filter.
 
 The public Codex template stores reusable baseline settings such as
 personality and TUI defaults. Bootstrap copies it to `~/.codex/config.toml` only when that live file

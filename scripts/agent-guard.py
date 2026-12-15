@@ -28,6 +28,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -49,6 +50,12 @@ EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 CLAIM_TTL = 24 * 3600  # another session's uncommitted edit stops blocking after this
 JOBS = ".local/state/public-dotfiles/jobs"  # outcome records; same reader contract as `task doctor`
 DIRTY_STAT_CAP = 200
+SHELL_TOOLS = {"Bash", "exec_command", "shell_command", "functions.exec_command"}
+GATE_SUBCOMMANDS = {
+    "go": {"test", "vet"}, "cargo": {"test", "clippy"}, "make": {"test", "check", "lint"},
+    "npm": {"test", "lint", "typecheck"}, "yarn": {"test", "lint", "typecheck"},
+    "pnpm": {"test", "lint", "typecheck"}, "golangci-lint": {"run"},
+}
 
 
 def read_hook():
@@ -238,11 +245,58 @@ def foreign_edit(hook):
     return None
 
 
+def is_verification(argv):
+    if not argv:
+        return False
+    executable, *args = argv
+    name = Path(executable).name
+    if name in {"pytest", "check.sh"}:
+        return True
+    if name == "task":
+        return any(re.search(r"(^|[-_:])(test|check|verify|lint)([-_:]|$)", arg)
+                   for arg in args if not arg.startswith("-"))
+    if re.fullmatch(r"python(?:3(?:\.\d+)?)?", name):
+        return args[:2] == ["-m", "pytest"]
+    if name == "nix":
+        return args[:2] == ["flake", "check"]
+    if name in {"npm", "pnpm", "yarn"} and args[:1] == ["run"]:
+        args = args[1:]
+    return bool(args and args[0] in GATE_SUBCOMMANDS.get(name, ()))
+
+
+def masks_gate_status(command):
+    """Detect simple shell pipelines that can hide a gate's exit code."""
+    if not isinstance(command, str) or "|" not in command or "<<" in command or len(command) > 16384:
+        return False
+    lexer = shlex.shlex(command, posix=False, punctuation_chars="|;\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return False
+    start = 0
+    for index, token in enumerate(tokens):
+        if token not in (";", "\n", "&&", "||", "|"):
+            continue
+        segment = tokens[start:index]
+        if segment[:3] == ["set", "-o", "pipefail"] or segment[:2] == ["setopt", "pipefail"]:
+            return False
+        if token == "|" and is_verification(segment):
+            target = index + (2 if tokens[index + 1:index + 2] == ["&"] else 1)
+            if target < len(tokens) and Path(tokens[target]).name in {"head", "tail", "grep", "rg", "wc", "tee"}:
+                return True
+        start = index + 1
+    return False
+
+
 def pre_tool():
     """Block a tool call whose input carries a literal secret (argv, file text, MCP args),
     or an edit that would mix with another session's uncommitted edits.
     Fail open on any error; never echo the match."""
     hook = read_hook()
+    if not isinstance(hook, dict):
+        return 0
     try:
         blob = "\n".join(strings(hook.get("tool_input") or {}))
         hits = [name for name, rx in SECRETS.items() if re.search(rx, blob)]
@@ -253,6 +307,13 @@ def pre_tool():
               "Pass secrets by file, stdin or a resolver (op read, sops -d, agent-secret), "
               "never inline.", file=sys.stderr)
         return 2
+    tool_input = hook.get("tool_input")
+    if hook.get("tool_name") in SHELL_TOOLS and isinstance(tool_input, dict):
+        command = tool_input.get("command") or tool_input.get("cmd")
+        if masks_gate_status(command):
+            print("agent-guard: a pipe can hide the verification exit code. Set pipefail or save the output and record the exit code.",
+                  file=sys.stderr)
+            return 2
     try:
         clash = foreign_edit(hook)
     except Exception:
