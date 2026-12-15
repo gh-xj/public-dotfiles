@@ -6,6 +6,13 @@ export MISE_TRUSTED_CONFIG_PATHS="${MISE_TRUSTED_CONFIG_PATHS:-$XDG_CONFIG_HOME/
 export PATH="$HOME/.local/bin:$XDG_DATA_HOME/mise/shims:$XDG_STATE_HOME/nix/profiles/home-manager/home-path/bin:/nix/var/nix/profiles/default/bin:/opt/homebrew/bin:$HOME/.orbstack/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 typeset -gU path
 
+# Tool commands run through zsh -c. Keep interactive shells and script files
+# on zsh defaults, even when they inherit an agent's environment.
+if [[ ! -o interactive && -n "${ZSH_EXECUTION_STRING:-}" &&
+      ( "${CLAUDECODE:-}" == 1 || -n "${CODEX_THREAD_ID:-}" ) ]]; then
+    unsetopt nomatch equals
+fi
+
 # Optional account/provider environment; never required by the public baseline.
 if [[ -r "$HOME/.config/zsh/private.zshenv" ]]; then
     source "$HOME/.config/zsh/private.zshenv"

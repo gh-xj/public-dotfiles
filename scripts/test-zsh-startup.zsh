@@ -7,6 +7,21 @@ unset TMUX_PANE
 trap 'tmux kill-server 2>/dev/null || true; rm -rf -- "$fixture"' EXIT
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$fixture/functions" "$fixture/bin"
 
+cp .zshenv "$ZDOTDIR/"
+probe='print -r -- *.fixture-no-match ====='
+[[ "$(CLAUDECODE=1 zsh -c "$probe")" == '*.fixture-no-match =====' ]]
+[[ "$(CODEX_THREAD_ID=fixture CLAUDECODE= zsh -c "$probe")" == '*.fixture-no-match =====' ]]
+if CLAUDECODE= CODEX_THREAD_ID= zsh -c "$probe" 2>/dev/null; then
+    exit 1
+fi
+print -r -- "$probe" > "$fixture/probe.zsh"
+if CLAUDECODE=1 zsh "$fixture/probe.zsh" 2>/dev/null; then
+    exit 1
+fi
+if CLAUDECODE=1 zsh -ic "$probe" 2>/dev/null; then
+    exit 1
+fi
+
 source <(sed '/^init$/,$d' .zsh/bootstrap.zsh)
 setup_plugins() { :; }
 setup_utils() { :; }

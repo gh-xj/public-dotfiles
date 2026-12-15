@@ -55,6 +55,10 @@ it in the repo instead. Doctor's `settings_merge` names pending keys. Hooks call
 The statusline synchronizes documented Claude names into pane labels; see
 `docs/ghostty-tmux.md`.
 
+In non-interactive `zsh -c` tool commands, the Claude or Codex environment
+marker lets unmatched globs and words starting with `=` pass as literals.
+Interactive shells and script files keep their usual zsh options.
+
 The public Codex template stores reusable baseline settings such as
 personality and TUI defaults. Bootstrap copies it to `~/.codex/config.toml` only when that live file
 is missing or still points at an old read-only public Home Manager generation. Home Manager must not own the live Codex config because

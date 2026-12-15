@@ -23,6 +23,7 @@ Say `[UNKNOWN]` early when evidence is missing. Separate current state from hist
 
 - Commits: in private repos, once the repo's verify gate passes, commit your own changes by explicit path without asking. Never push unless asked. Ask before committing files you did not change, identity or credential documents, or paths another agent may own.
 - Durable outputs: write anything xj may reuse (drafts, translations, prefilled forms, research conclusions, handoffs) into the owning repo when you create it. Session scratchpads hold disposable intermediates only.
+- Preserve test, lint, and check exit codes. Use `set -o pipefail` before piping a gate into a filter, or save the output and read it after recording the exit code.
 - Time promises: say "I will check again at X" only after scheduling it in-session (cron or wakeup). Otherwise say that xj needs to prompt you.
 - Other sessions: when ListAgents/SendMessage are available, message other local agent sessions with them. Do not type into another pane with `tmux send-keys`.
 - When asked to resume one tmux session, target its exact pane. Keep the memory gate active for bulk resume unless the user explicitly requests an override.
