@@ -326,7 +326,7 @@ for options, message in (
     (("--plan", "--apply"), "choose one operation"),
     ((), "choose --plan, --apply, or --rollback"),
 ):
-    rejected = subprocess.run([str(root / "scripts/bootstrap-macos.sh"), *options], capture_output=True, text=True)
+    rejected = subprocess.run([str(root / "scripts/bootstrap.sh"), *options], capture_output=True, text=True)
     assert rejected.returncode != 0 and message in rejected.stderr
 print("standalone operator requires exactly one explicit operation")
 
@@ -335,7 +335,7 @@ print("standalone operator requires exactly one explicit operation")
 # stubbed. Its command substitution must propagate each generation failure.
 with tempfile.TemporaryDirectory(prefix="bootstrap-failure-") as tmp:
     fixture = Path(tmp)
-    source = (root / "scripts/bootstrap-macos.sh").read_text().rsplit('main "$@"', 1)[0]
+    source = (root / "scripts/bootstrap.sh").read_text().rsplit('main "$@"', 1)[0]
     driver = fixture / "driver.sh"
     driver.write_text(source + r'''
 bootstrap_root="$1"

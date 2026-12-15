@@ -17,7 +17,7 @@ package_sets=("shell" "dev" "ops")
 
 usage() {
   cat <<'EOF'
-Usage: scripts/bootstrap-macos.sh {--plan [--json] | --apply | --rollback}
+Usage: scripts/bootstrap.sh {--plan [--json] | --apply | --rollback}
 
 Build, apply, or roll back the standalone Home Manager profile. Apply runs
 without sudo and includes the declared macOS user settings. Apps are separate.

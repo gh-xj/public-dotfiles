@@ -19,17 +19,17 @@ tasks:
   plan:
     desc: Build and preview standalone Home Manager changes without activation
     cmds:
-      - ./scripts/bootstrap-macos.sh --plan {{.CLI_ARGS}}
+      - ./scripts/bootstrap.sh --plan {{.CLI_ARGS}}
 
   apply:
     desc: Apply Home Manager and declared macOS settings without sudo
     cmds:
-      - ./scripts/bootstrap-macos.sh --apply {{.CLI_ARGS}}
+      - ./scripts/bootstrap.sh --apply {{.CLI_ARGS}}
 
   rollback:
     desc: Roll back and activate the previous Home Manager generation
     cmds:
-      - ./scripts/bootstrap-macos.sh --rollback
+      - ./scripts/bootstrap.sh --rollback
 
   doctor:
     desc: Diagnose live configuration, package ledgers, and command provenance (read-only)
