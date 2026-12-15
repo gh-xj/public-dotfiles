@@ -80,6 +80,8 @@ No IME-switching plugin is installed: Karabiner owns mode-exit switching.
 
 To write a long Chinese prompt in Claude Code, press `Ctrl+G` and edit it in
 `$EDITOR`.
+Read Claude Code's built-in `-- INSERT --` text to confirm its current Vim
+mode. Ghostty cursor settings apply to the terminal's cursor.
 
 ## Optional cursor indicator override
 

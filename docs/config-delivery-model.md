@@ -32,6 +32,11 @@ The package uses tmux 3.8a or newer. The build for 3.8a selects jemalloc on
 macOS as prescribed by upstream's allocator check. An isolated terminal test
 checks that a synchronized frame appears only after its end marker.
 
+To test the system allocator on a composed profile, set
+`tmux = (inputs.public.lib.tmuxPackage prev).override { allocator = "system"; };`
+in a nixpkgs overlay. Removing the override restores the default. Start an
+isolated tmux server from each candidate binary to compare its behavior.
+
 After activation, source `~/.tmux.conf` to update an existing server. Later
 edits to the repository's `.tmux.conf` need only another source; no apply is
 required. Reloading does not rewrite existing pane or per-session environments.

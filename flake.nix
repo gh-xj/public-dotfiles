@@ -29,6 +29,7 @@
 
     packageSets = import ./packages;
     lib.packageSets = self.packageSets;
+    lib.tmuxPackage = import ./packages/tmux.nix;
 
     packages = forAllSystems (system:
       let

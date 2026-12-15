@@ -134,6 +134,11 @@ debugging the source diff. Put project runtime pins in that project's mise
 file. On AC power, `caffeinate -s -w PID` can keep the Mac awake until an
 owned process exits.
 
+Atuin's current default config uses Enter to run the selected history item
+and Tab to edit it. Use `atuin config get enter_accept --resolved` to check
+the setting for an existing profile.
+[Atuin key binding reference](https://docs.atuin.sh/cli/configuration/key-binding/)
+
 `doctor` compares the live home with its active generation, checks macOS and
 Brewfile drift with Homebrew auto-update disabled, and audits every command
 declared by Home Manager, Brewfile, or mise. Missing, duplicate or wrongly

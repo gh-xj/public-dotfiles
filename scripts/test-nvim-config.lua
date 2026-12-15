@@ -126,3 +126,17 @@ vim.g.xj_blink_load_event = false
 assert(blink().event == nil)
 assert(blink().opts.keymap["<C-n>"][2] == "fallback")
 print("Neovim Blink prewarm and restore fixtures passed")
+
+vim.cmd("filetype plugin on")
+dofile(".config/nvim/lua/config/options.lua")
+for _, filetype in ipairs({ "markdown", "gitcommit", "text", "lua", "go", "python", "" }) do
+  vim.cmd("enew!")
+  vim.bo.filetype = filetype
+  local options = vim.bo.formatoptions
+  assert(options:find("m", 1, true) and options:find("B", 1, true), filetype .. ": " .. options)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "中文", "續行" })
+  vim.cmd("normal! ggJ")
+  assert(vim.api.nvim_get_current_line() == "中文續行", filetype .. ": CJK join inserted a space")
+end
+assert(vim.v.errmsg == "", vim.v.errmsg)
+print("Neovim CJK join and wrapping options survive filetype setup")
