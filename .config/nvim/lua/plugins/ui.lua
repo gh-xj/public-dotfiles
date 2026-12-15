@@ -11,19 +11,28 @@ return {
   {
     "nvim-lualine/lualine.nvim",
     opts = function(_, opts)
-      local symbols = require("trouble").statusline({
-        mode = "symbols",
-        groups = {},
-        title = false,
-        filter = { range = true },
-        format = "{kind_icon}{symbol.name:Normal}",
-        hl_group = "lualine_c_normal",
-      })
+      local symbols
+      local function has_symbols()
+        local win = vim.g.statusline_winid
+        local buf = win and vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) or 0
+        if #vim.lsp.get_clients({ bufnr = buf, method = "textDocument/documentSymbol" }) == 0 then
+          return false
+        end
+        symbols = symbols or require("trouble").statusline({
+          mode = "symbols",
+          groups = {},
+          title = false,
+          filter = { range = true },
+          format = "{kind_icon}{symbol.name:Normal}",
+          hl_group = "lualine_c_normal",
+        })
+        return symbols.has()
+      end
       local path = LazyVim.lualine.pretty_path()
       opts.winbar = {
         lualine_c = {
           path,
-          { symbols.get, cond = symbols.has },
+          { function() return symbols and symbols.get() or "" end, cond = has_symbols },
         },
       }
       opts.inactive_winbar = { lualine_c = { path } }

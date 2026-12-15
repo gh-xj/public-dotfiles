@@ -4,6 +4,21 @@ local function without_mason_dependencies(plugin)
   end, plugin.dependencies or {})
 end
 
+local tsserver = {}
+local memory = vim.g.xj_vtsls_heap_mib
+if type(memory) == "number" and memory > 0 and memory % 1 == 0 then
+  tsserver.maxTsServerMemory = memory
+end
+local syntax_server = vim.g.xj_vtsls_syntax_server
+if vim.tbl_contains({ "auto", "always", "never" }, syntax_server) then
+  tsserver.useSyntaxServer = syntax_server
+end
+local typescript = { tsserver = next(tsserver) and tsserver or nil }
+local disable_type_acquisition = vim.g.xj_vtsls_disable_type_acquisition
+if type(disable_type_acquisition) == "boolean" then
+  typescript.disableAutomaticTypeAcquisition = disable_type_acquisition
+end
+
 return {
   {
     "neovim/nvim-lspconfig",
@@ -54,6 +69,7 @@ return {
         marksman = { mason = false },
         nil_ls = { mason = false },
         pyright = { mason = false },
+        vtsls = next(typescript) and { settings = { typescript = typescript } } or nil,
       },
     },
   },
@@ -61,7 +77,24 @@ return {
   -- Existing Mason tools stay available through PATH; installation and the
   -- registry UI load explicitly with :Mason instead of every BufRead.
   { "mason-org/mason-lspconfig.nvim", enabled = false },
-  { "mfussenegger/nvim-lint", init = without_mason_dependencies },
+  {
+    "mfussenegger/nvim-lint",
+    init = function(plugin)
+      without_mason_dependencies(plugin)
+      vim.api.nvim_create_user_command("LintGo", function()
+        if vim.bo.filetype ~= "go" then
+          vim.notify("LintGo requires a Go buffer", vim.log.levels.WARN)
+          return
+        end
+        require("lint").try_lint("golangcilint")
+      end, { desc = "Run golangci-lint for this Go buffer" })
+    end,
+    opts = function(_, opts)
+      if vim.g.xj_go_auto_lint == false and opts.linters_by_ft then
+        opts.linters_by_ft.go = {}
+      end
+    end,
+  },
   { "stevearc/conform.nvim", init = without_mason_dependencies },
   { "mason-org/mason.nvim", opts = { PATH = "append" } },
 

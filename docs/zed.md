@@ -56,6 +56,24 @@ Both auto-save one second after an edit; Neovim also reloads clean buffers
 changed on disk (warning on unsaved edits). Only Go (`gofmt`) and JSON (`jq`)
 format on save.
 
+## Neovim performance options
+
+Set these in Neovim's machine-local configuration and restart the editor.
+Omit or `unlet` a setting to inherit the LazyVim behavior.
+
+| Vimscript setting | Effect |
+| --- | --- |
+| `let g:xj_vtsls_heap_mib = 512` | Limits the V8 old-space heap for the TypeScript server. The process tree can consume more memory. |
+| `let g:xj_vtsls_syntax_server = 'never'` | Runs without a separate syntax server. `'auto'` and `'always'` are also available. |
+| `let g:xj_vtsls_disable_type_acquisition = v:true` | Skips automatic typings downloads. JavaScript projects that rely on downloaded typings can lose type information. |
+| `let g:xj_markdown_highlight_max_bytes = 32768` | Stops standalone Tree-sitter highlighting when a Markdown buffer of this size attaches. The renderer stays available. Use `0` to retain highlighting at any size. |
+| `let g:xj_go_auto_lint = v:false` | Disables automatic Go lint. Use `:LintGo` for an explicit run. |
+
+These are opt-in examples. Project diagnostics and editing workloads determine
+which settings are useful on a particular machine.
+The winbar loads Trouble symbols when the buffer has an LSP client supporting
+document symbols. Image paste loads on `,p` or `:PasteImage`.
+
 ## Deliberate differences
 
 - tmux owns Ctrl-h/j/k/l and Ctrl-Space; Neovim uses Ctrl-w and Ctrl-n.

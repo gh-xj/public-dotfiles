@@ -1,4 +1,17 @@
 -- Additions to LazyVim's markdown extra (render-markdown, preview, marksman).
+local highlight_max_bytes = vim.g.xj_markdown_highlight_max_bytes
+local large_buffer = type(highlight_max_bytes) == "number" and highlight_max_bytes > 0
+
+local function limit_highlight(event)
+  local buf = event.buf
+  vim.schedule(function()
+    if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype == "markdown"
+      and vim.api.nvim_buf_get_offset(buf, vim.api.nvim_buf_line_count(buf)) >= highlight_max_bytes then
+      vim.treesitter.stop(buf)
+    end
+  end)
+end
+
 return {
   -- No markdownlint: style rules (MD012 etc.) fire mid-edit and read as noise.
   {
@@ -17,6 +30,7 @@ return {
       render_modes = true,
       anti_conceal = { enabled = false },
       win_options = { concealcursor = { rendered = "nc" } },
+      on = large_buffer and { attach = limit_highlight } or nil,
     },
   },
 
@@ -49,7 +63,7 @@ return {
   -- ,p saves the clipboard image under ./assets/ and links it (needs pngpaste).
   {
     "HakonHarnes/img-clip.nvim",
-    ft = "markdown",
+    cmd = "PasteImage",
     opts = {
       default = {
         dir_path = "assets",
