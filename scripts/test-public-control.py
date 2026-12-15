@@ -338,6 +338,7 @@ main --apply
         (directory / "fixture").mkdir(parents=True)
         old = directory / "fixture/flake.nix"
         old.write_text("old flake")
+        (old.parent / "flake.lock").write_text("stale lock")
         result = subprocess.run(["/bin/bash", str(driver), str(directory), fault], capture_output=True, text=True)
         assert (result.returncode == 0) == (fault == "ok"), result.stderr
         assert (directory / "built").exists() == (fault == "ok")
@@ -345,6 +346,7 @@ main --apply
             assert old.read_text() == "old flake"
             assert "generated local" not in result.stderr
         assert not list(old.parent.glob(".flake.nix.*"))
+        assert (old.parent / "flake.lock").exists() == (fault != "ok")
     escaped = subprocess.run(["/bin/bash", "-c", source + '\nnix_string "$1"', "fixture", "${builtins.toString 42}"],
                              capture_output=True, text=True, check=True)
     assert escaped.stdout == '"\\${builtins.toString 42}"', repr(escaped.stdout)

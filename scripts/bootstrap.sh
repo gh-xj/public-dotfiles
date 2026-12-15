@@ -119,8 +119,11 @@ ensure_nix() {
 
 write_bootstrap_flake() {
   local flake_dir="$bootstrap_root/$target_user"
-  local temporary
+  local temporary host_file="${XDG_CONFIG_HOME:-$target_home/.config}/public-dotfiles/host.nix"
   mkdir -p "$flake_dir" || return 1
+  # Machine-local module, optional; stale copies must not outlive the source.
+  rm -f -- "$flake_dir/host.nix" || return 1
+  [ ! -f "$host_file" ] || cp -- "$host_file" "$flake_dir/host.nix" || return 1
   temporary="$(mktemp "$flake_dir/.flake.nix.XXXXXX")" || return 1
   if ! cat >"$temporary" <<EOF
 {
@@ -150,7 +153,7 @@ write_bootstrap_flake() {
           };
           programs.home-manager.enable = true;
         })
-      ];
+      ] ++ nixpkgs.lib.optional (builtins.pathExists ./host.nix) ./host.nix;
     };
   };
 }
@@ -163,6 +166,8 @@ EOF
     rm -f -- "$temporary"
     return 1
   fi
+  # Refresh the local path input; upstream pins live in the repo lock.
+  rm -f -- "$flake_dir/flake.lock" || return 1
   info "generated local Home Manager flake: $flake_dir/flake.nix"
   printf '%s\n' "$flake_dir"
 }
