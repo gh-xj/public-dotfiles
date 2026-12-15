@@ -109,7 +109,7 @@ reload their `.zshrc` before starting another Codex session.
 The environment override uses the official
 [Codex command environment policy](https://learn.chatgpt.com/docs/config-file/config-advanced#shell-environment-policy).
 
-Workmux is pinned to 0.1.248: `@workmux_pane_status` is an internal contract
+Workmux is pinned to 0.1.286. `@workmux_pane_status` is an internal contract
 covered by real working/waiting/done/clear tests. `@workmux_status` remains its
 window summary (last update, not a count of pane states). `agent-workmux-status`
 marks working on a prompt, waiting on a permission request, and done on Stop.

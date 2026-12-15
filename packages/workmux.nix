@@ -2,13 +2,13 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "workmux";
-  version = "0.1.248";
+  version = "0.1.286";
 
   src = fetchFromGitHub {
     owner = "raine";
     repo = "workmux";
     rev = "v${version}";
-    hash = "sha256-qubWyOxzzODezZjNtQT71NmrFP7xoEGhMjbw/2QZnQk=";
+    hash = "sha256-1LYXwMDvn0cD60oICJjUYf4uN5AjWPoTML/FDbY9Wvo=";
   };
 
   cargoLock = {
