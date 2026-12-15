@@ -75,6 +75,14 @@ which settings are useful on a particular machine.
 The winbar loads Trouble symbols when the buffer has an LSP client supporting
 document symbols. Image paste loads on `,p` or `:PasteImage`.
 
+On hosts with the `dev` package set, `xj.publicDotfiles.gopls.sharedDaemon.enable`
+opts into a shared Go server. Set `idleTimeout = "10m"` in that option set to
+override the one-minute default. New editor and agent processes use the setting.
+`GOPLS_SHARED_DAEMON=0` selects the standalone server for one invocation, and
+explicit `-remote` or `-listen` flags take precedence. `gopls remote sessions`
+lists clients. If the daemon stops, its clients need to reconnect.
+[Go daemon documentation](https://go.dev/gopls/daemon)
+
 ## Deliberate differences
 
 - tmux owns Ctrl-h/j/k/l and Ctrl-Space; Neovim uses Ctrl-w and Ctrl-n.

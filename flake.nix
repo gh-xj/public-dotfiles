@@ -47,9 +47,9 @@
       example-x86_64 = exampleHomes.x86_64-darwin;
     };
 
-    checks = {
-      aarch64-darwin.example-home = self.homeConfigurations.example.activationPackage;
-      x86_64-darwin.example-home = self.homeConfigurations.example-x86_64.activationPackage;
-    };
+    checks = forAllSystems (system: {
+      example-home = exampleHomes.${system}.activationPackage;
+      gopls-shared = import ./packages/test-gopls-shared.nix (pkgsFor system);
+    });
   };
 }
