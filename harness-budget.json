@@ -2,11 +2,11 @@
   "docs_root": "docs",
   "tasks": 7,
   "script_files": 31,
-  "script_loc": 5154,
+  "script_loc": 5281,
   "docs_files": 16,
-  "docs_loc": 1650,
+  "docs_loc": 1655,
   "hooks": 21,
   "skills": 2,
   "script_file_loc_max": 773,
-  "why": "2026-11-28: agent-guard hooks push repo checks and prompt rules to Claude and Codex instead of relying on agents reading prose; 2026-11-28: +1 PreToolUse agent-guard pre-tool blocks literal secrets in tool input; 2026-11-29: +1 same guard for Codex (shell commands only); 2026-11-29: +2 SessionStart agent-guard session-start (Claude and Codex) surfaces a wrong TZ, old uncommitted work and failed scheduled jobs; 2026-12-14: add zsh startup regression coverage and distinguish inactive shims and unavailable package inventory in doctor; 2026-12-14: cover recovery through persistent login shells and unmarked parked panes; 2026-12-14: bound bulk recovery with a memory gate and verify exact pane targeting; 2026-12-14: isolate Git fixture and hook repository discovery; 2026-12-14: scan the Git-visible worktree and exercise untracked input fixtures; 2026-12-14: test agent-scoped zsh option handling"
+  "why": "2026-11-28: agent-guard hooks push repo checks and prompt rules to Claude and Codex instead of relying on agents reading prose; 2026-11-28: +1 PreToolUse agent-guard pre-tool blocks literal secrets in tool input; 2026-11-29: +1 same guard for Codex (shell commands only); 2026-11-29: +2 SessionStart agent-guard session-start (Claude and Codex) surfaces a wrong TZ, old uncommitted work and failed scheduled jobs; 2026-12-14: add zsh startup regression coverage and distinguish inactive shims and unavailable package inventory in doctor; 2026-12-14: cover recovery through persistent login shells and unmarked parked panes; 2026-12-14: bound bulk recovery with a memory gate and verify exact pane targeting; 2026-12-14: isolate Git fixture and hook repository discovery; 2026-12-14: scan the Git-visible worktree and exercise untracked input fixtures; 2026-12-14: test agent-scoped zsh option handling; 2026-12-14: include the standalone loopback exec-policy probe"
 }

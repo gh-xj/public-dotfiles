@@ -12,6 +12,11 @@ release is available, use `git worktree add`, `git worktree list`, and
 Pane/rename behavior is verified with documented Claude statusline fixtures and
 real tmux/Workmux. A live authenticated Claude `/rename` GUI session and Ghostty
 Agent Teams split-pane smoke test are not automated; Teams remains in-process.
-Destructive Codex prefix rules are not installed: static parsing cannot prove
-their enforcement with approval policy `never`. Add them only after a runtime
-test proves both prompt and forbidden decisions in that mode.
+
+The Codex policy forbids `rm -rf /` and prompts for the prefixes `git push --force`,
+`git push -f`, `git reset --hard`, and `git clean -fd`. Options placed later in
+the Git command and commands wrapped by scripts can fall outside these prefixes.
+Run `python3 scripts/probe-codex-rules.py` after a Codex upgrade. It checks the
+declared prefixes and exercises both decisions against inert executables via a
+loopback server, including when approvals are set to `never` or shell sandboxing
+is bypassed.

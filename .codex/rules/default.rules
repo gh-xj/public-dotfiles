@@ -28,3 +28,24 @@ prefix_rule(
     decision="forbidden",
     justification="Secret material and recovery tools are human-only.",
 )
+
+prefix_rule(
+    pattern=[["rm", "/bin/rm", "/usr/bin/rm"], "-rf", "/"],
+    decision="forbidden",
+    justification="Recursive deletion of the filesystem root is forbidden.",
+)
+prefix_rule(
+    pattern=[["git", "/usr/bin/git"], "push", ["--force", "-f"]],
+    decision="prompt",
+    justification="A force push requires explicit authorization.",
+)
+prefix_rule(
+    pattern=[["git", "/usr/bin/git"], "reset", "--hard"],
+    decision="prompt",
+    justification="Discarding changes requires explicit authorization.",
+)
+prefix_rule(
+    pattern=[["git", "/usr/bin/git"], "clean", "-fd"],
+    decision="prompt",
+    justification="Deleting untracked files and directories requires explicit authorization.",
+)
