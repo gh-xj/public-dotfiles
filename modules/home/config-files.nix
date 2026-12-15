@@ -46,7 +46,6 @@ in
       "bat" = mkRepoTree ".config/bat";
       "lazygit" = mkRepoTree ".config/lazygit";
       "nvim" = mkRepoTree ".config/nvim";
-      "opencode" = mkRepoTree ".config/opencode";
       "starship.toml" = mkRepoFile ".config/starship.toml";
       "yazi" = mkRepoTree ".config/yazi";
     } // lib.optionalAttrs pkgs.stdenv.isDarwin {
