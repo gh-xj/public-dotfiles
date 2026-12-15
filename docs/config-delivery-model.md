@@ -28,6 +28,9 @@ Ignored app caches and runtime files stay outside the generation check.
 Home Manager generates a PATH prelude before its base configuration and plugin
 initializers. Bash, tmux, and the same generation's `home.path/bin` precede the
 existing Brew/system fallback, including for GUI-started servers and plugins.
+The package uses tmux 3.8a or newer. The build for 3.8a selects jemalloc on
+macOS as prescribed by upstream's allocator check. An isolated terminal test
+checks that a synchronized frame appears only after its end marker.
 
 After activation, source `~/.tmux.conf` to update an existing server. Later
 edits to the repository's `.tmux.conf` need only another source; no apply is
