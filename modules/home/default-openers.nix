@@ -1,11 +1,11 @@
-{ config, lib, publicDotfilesDelivery, ... }:
+{ config, lib, pkgs, publicDotfilesDelivery, ... }:
 
 let
   cfg = config.xj.publicDotfiles;
   policy = ../../config/macos/default-openers.duti;
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable && pkgs.stdenv.isDarwin) {
     xdg.configFile."public-dotfiles/default-openers.duti" = publicDotfilesDelivery.mkRepoFile "config/macos/default-openers.duti";
     home.activation.defaultOpeners = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       duti_bin=""

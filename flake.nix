@@ -9,7 +9,7 @@
 
   outputs = inputs@{ self, nixpkgs, home-manager, ... }:
   let
-    systems = [ "aarch64-darwin" "x86_64-darwin" ];
+    systems = [ "aarch64-darwin" "x86_64-darwin" "x86_64-linux" ];
     forAllSystems = nixpkgs.lib.genAttrs systems;
     pkgsFor = system: import nixpkgs {
       inherit system;
@@ -19,7 +19,7 @@
       extraSpecialArgs = { inherit inputs self; };
       modules = [
         self.homeModules.default
-        ./hosts/example.nix
+        (if nixpkgs.lib.hasSuffix "-linux" system then ./hosts/example-linux.nix else ./hosts/example.nix)
       ];
     };
     exampleHomes = forAllSystems mkExampleHome;
@@ -46,6 +46,7 @@
     homeConfigurations = {
       example = exampleHomes.aarch64-darwin;
       example-x86_64 = exampleHomes.x86_64-darwin;
+      example-linux = exampleHomes.x86_64-linux;
     };
 
     checks = forAllSystems (system: {

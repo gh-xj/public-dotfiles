@@ -27,12 +27,14 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ pkgs.mise ] ++ lib.concatMap (name:
-      let packages = packageSets.${name} pkgs;
-      in if name == "dev" && gopls.enable then
-        map (package: if lib.getName package == "gopls" then sharedGopls else package) packages
-      else packages
-    ) cfg.packageSets;
+    # Sets are shared across platforms; drop members the host platform cannot run.
+    home.packages = [ pkgs.mise ] ++ lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform)
+      (lib.concatMap (name:
+        let packages = packageSets.${name} pkgs;
+        in if name == "dev" && gopls.enable then
+          map (package: if lib.getName package == "gopls" then sharedGopls else package) packages
+        else packages
+      ) cfg.packageSets);
     xdg.configFile."mise/config.toml" = publicDotfilesDelivery.mkRepoFile "config/mise/config.toml";
     xdg.configFile."mise/mise.lock" = publicDotfilesDelivery.mkRepoFile "config/mise/mise.lock";
   };
