@@ -371,9 +371,13 @@ setup_plugins() {
     add-zsh-hook precmd _set_terminal_title
     _clear_agent_pane_label() {
         [[ -n "$TMUX_PANE" ]] && (( $+commands[agent-pane-title] )) || return 0
-        agent-pane-title clear 2>/dev/null || true
+        local -a pane_options
+        pane_options=("${(@f)$(tmux show-options -p -t "$TMUX_PANE" 2>/dev/null)}") || return 0
+        if (( ${#${(M)pane_options:#@agent_label *}} )); then
+            agent-pane-title clear 2>/dev/null || true
+        fi
         local option
-        for option in ${${(M)${(f)"$(tmux show-options -p -t "$TMUX_PANE" 2>/dev/null)"}:#@*_sid *}%% *}; do
+        for option in ${${(M)pane_options:#@*_sid *}%% *}; do
             tmux set-option -pu -t "$TMUX_PANE" "$option" 2>/dev/null
         done
     }
@@ -464,8 +468,11 @@ init() {
     fi
 
     if [[ "$rebuild_compdump" == true ]]; then
-        compinit -d "$zcompdump_file"
-        [[ -f "$zcompdump_file" ]] && zcompile "$zcompdump_file" 2>/dev/null || true
+        # A successful audit can leave an unchanged dump with its old timestamp.
+        if compinit -d "$zcompdump_file" && [[ -f "$zcompdump_file" ]]; then
+            touch "$zcompdump_file"
+            zcompile "$zcompdump_file" 2>/dev/null || true
+        fi
     else
         if [[ -f "$zcompdump_file" && ( ! -f "$zcompdump_zwc" || "$zcompdump_file" -nt "$zcompdump_zwc" ) ]]; then
             zcompile "$zcompdump_file" 2>/dev/null || true
