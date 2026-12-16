@@ -63,3 +63,7 @@ Claude Code's own session records.
   to the program in an alt-screen pane (verified with the Claude Code TUI), and
   use copy mode otherwise. An official Rex "scroll the app" action would
   replace this wrapper.
+- **Copying earlier Claude Code history.** Rex copy mode sees only the visible
+  rows in the alternate screen. Workaround (verified): press `Ctrl-o` in Claude
+  Code to open the transcript, then `[` to write the full conversation into the
+  terminal's native scrollback, then use `Ctrl-s [` to scroll and copy.
