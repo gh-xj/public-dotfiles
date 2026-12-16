@@ -43,3 +43,21 @@ The hub session runs several Claude Code sessions as lanes, one per block.
 lanes, and `.claude/skills/hub/SKILL.md` is the hub's operating guide. The
 helper is optional tooling; lane state is read from the block's processes and
 Claude Code's own session records.
+
+## Known gaps
+
+- **URL picker in full-screen panes.** `Ctrl-s u` (`.config/rex/fzf-url.sh`)
+  reads the source pane with `rex capture`. The alternate screen has no
+  scrollback, so in a full-screen program such as the Claude Code TUI it sees
+  only the visible rows, and a URL hard-wrapped by the program is truncated
+  (`--unwrap` joins soft wraps only). The picker is a stopgap for tmux's
+  `fzf-url`; the intended fix is an official Rex mechanism (a URL picker or
+  link-detection action that understands the alternate screen), not more
+  scripting here. Until then use terminal click / cmd+click.
+- **Copy mode does not freeze.** Rex copy mode keeps following live output
+  that scrolls the screen, and no setting for freezing it was found in
+  `rex actions` or `rex api list`.
+- **Scrolling a full-screen program by keyboard.** Rex copy mode cannot scroll
+  inside the alternate screen (no scrollback), so it cannot scroll the Claude
+  Code TUI. Not verified: whether Claude Code's own scroll keys reach it
+  through Rex.
