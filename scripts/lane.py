@@ -274,7 +274,7 @@ def place(a, name, cwd, argv, rows, replacing=None):
     if replacing:  # wait for the old process to go, then become the new one: never two on one session
         argv = ["/bin/sh", "-c", 'while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; exec "$@"', str(replacing["rec"]["pid"]), *argv]
     if a.new:
-        out = rex_json("window", "new", name, "-c", cwd, "--shell=none", "--focus=false", "--json", "--", *argv)
+        out = rex_json("window", "new", *(["-s", os.environ["LANE_SESSION"]] if os.getenv("LANE_SESSION") else []), name, "-c", cwd, "--shell=none", "--focus=false", "--json", "--", *argv)
         where = "new window"
     else:
         win = window_of(a.in_, rows)
@@ -312,7 +312,7 @@ def spawn(a):
     if not Path(a.cwd).is_dir() or not Path(a.brief).is_file():
         die("cwd or brief does not exist")
     rows = all_rows()
-    cmd = ["claude", "-n", a.name]
+    cmd = ["claude", "-n", a.name] + (["--model", a.model] if a.model else [])
     if a.permission_mode:
         hub = hub_facts(rows).get("mode")
         if hub not in MODES or a.permission_mode not in MODES:
@@ -521,7 +521,7 @@ def main():
         s.set_defaults(fn=fn)
         return s
 
-    s = verb("spawn", spawn, "name", "cwd", "brief"); where_args(s); s.add_argument("--permission-mode")
+    s = verb("spawn", spawn, "name", "cwd", "brief"); where_args(s); s.add_argument("--permission-mode"); s.add_argument("--model")
     s = verb("adopt", adopt, "who")
     s = verb("resume", resume, "name"); where_args(s)
     s = verb("move", move, "who"); where_args(s)
