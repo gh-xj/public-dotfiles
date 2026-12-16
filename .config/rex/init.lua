@@ -72,7 +72,29 @@ end }
 
 rex.bind("ctrl+s>[", "copy_enter")
 rex.bind("shift+cmd+c", "copy_enter")
-rex.bind("ctrl+s>ctrl+u", "copy_enter_page_up")
+-- ctrl+s ctrl+u / ctrl+s ctrl+d: page up/down. In a full-screen (alt-screen) program
+-- such as the Claude Code TUI there is no scrollback, so forward PageUp/PageDown to
+-- the program instead of entering copy mode.
+local function in_alt_screen(block_id)
+  local r = rex.exec({ "rex", "do", "com.superlogical.terminal.modes", "-b", block_id })
+  return r.ok and r.stdout:find('"screen":"alternate"', 1, true) ~= nil
+end
+rex.action{ name = "page_up", title = "Page Up (copy mode or forward to app)", run = function(ctx)
+  if in_alt_screen(ctx.block_id) then
+    rex.exec({ "rex", "send-key", "-b", ctx.block_id, "pageup" })
+  else
+    rex.client.queue("pane.copy_mode.enter")
+    rex.client.queue("client.mode.enter", { name = "vimcopy" })
+    rex.client.queue("pane.copy_mode.move", { to = "page_up" })
+  end
+end }
+rex.action{ name = "page_down", title = "Page Down (forward to app)", run = function(ctx)
+  if in_alt_screen(ctx.block_id) then
+    rex.exec({ "rex", "send-key", "-b", ctx.block_id, "pagedown" })
+  end
+end }
+rex.bind("ctrl+s>ctrl+u", "page_up")
+rex.bind("ctrl+s>ctrl+d", "page_down")
 
 rex.bind("vimcopy/ctrl+c", "copy_leave")
 rex.bind("vimcopy/escape", "copy_leave")

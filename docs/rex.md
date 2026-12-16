@@ -58,6 +58,8 @@ Claude Code's own session records.
   that scrolls the screen, and no setting for freezing it was found in
   `rex actions` or `rex api list`.
 - **Scrolling a full-screen program by keyboard.** Rex copy mode cannot scroll
-  inside the alternate screen (no scrollback), so it cannot scroll the Claude
-  Code TUI. Not verified: whether Claude Code's own scroll keys reach it
-  through Rex.
+  inside the alternate screen (no scrollback). `Ctrl-s Ctrl-u` / `Ctrl-s Ctrl-d`
+  therefore check `com.superlogical.terminal.modes` and forward PageUp/PageDown
+  to the program in an alt-screen pane (verified with the Claude Code TUI), and
+  use copy mode otherwise. An official Rex "scroll the app" action would
+  replace this wrapper.
