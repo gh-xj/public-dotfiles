@@ -12,7 +12,7 @@ Never rename a Rex window or tab for agent identity. Once intent is clear, Codex
 
 ## Human Handoff
 
-When a step is human-only (sudo, Touch ID, passwords, consent), do not ask xj to retype it. Run `agent-handoff --wait --why "<reason>" --context "<what led here>" --impact "<change and rollback>" -- <command>` in the background (Bash `run_in_background`). It splits a pane below, prints that context above an editable pre-filled prompt, and xj only presses Enter. When it exits you are re-invoked with `{state, exit}`; `cancelled`, `abandoned` and `timeout` mean nothing ran. Verify the effect yourself. Never type into the pane.
+When a step is human-only (sudo, Touch ID, passwords, consent), do not ask xj to retype it. Run `agent-handoff --wait --why "<reason>" --context "<what led here>" --impact "<change and rollback>" -- <command>` in the background (Bash `run_in_background`). It opens a floating Rex layer over your window (`--split` for a split pane), prints that context above an editable pre-filled prompt, and xj only presses Enter. When it exits you are re-invoked with `{state, exit}`; `cancelled`, `abandoned` and `timeout` mean nothing ran. Verify the effect yourself. Never type into the pane.
 
 ## Epistemic Discipline
 

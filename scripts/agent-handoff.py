@@ -64,6 +64,30 @@ def wait(status, block, timeout):
     return {"state": "timeout", "exit": None}
 
 
+def float_pane(anchor, command, label, focus):
+    """Open command in a floating layer over the agent's own window; None if Rex refuses."""
+    shown = rex("block", "inspect", anchor, "--json")
+    if shown.returncode:
+        return None
+    info = json.loads(shown.stdout)
+    request = {"session_id": info["session_id"], "window_id": info["block"]["window_id"], "focus": focus,
+               "bounds": [0.08, 0.2, 0.84, 0.6],
+               "layout": {"block": {"flavor": "com.superlogical.terminal.shell", "label": label,
+                                    "options": {"shell": "none", "command": command}}}}
+    made = rex("api", "call", "-s", info["session_id"], "session.new_layer", json.dumps(request))
+    if made.returncode:
+        return None
+    result = json.loads(made.stdout)
+    return result["block_ids"][0], result["layer_id"]
+
+
+def close_layer(anchor, layer_id):
+    shown = rex("block", "inspect", anchor, "--json")
+    if shown.returncode == 0:
+        rex("api", "call", "-s", json.loads(shown.stdout)["session_id"], "session.close_layer",
+            json.dumps({"layer_id": layer_id}))
+
+
 def main():
     p = argparse.ArgumentParser(prog="agent-handoff", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -73,6 +97,7 @@ def main():
     p.add_argument("--cwd", default="", help="directory the command runs in")
     p.add_argument("--label", default="Handoff", help="Rex block label")
     p.add_argument("--no-focus", action="store_true", help="leave focus on the agent pane")
+    p.add_argument("--split", action="store_true", help="use a split pane instead of a floating layer")
     p.add_argument("--wait", action="store_true", help="block until the command has run; print the result JSON")
     p.add_argument("--timeout", type=int, default=1800, help="seconds --wait allows xj (default 1800)")
     p.add_argument("command", nargs=argparse.REMAINDER, help="-- COMMAND [ARG...] (shell-quoted into one line)")
@@ -91,20 +116,27 @@ def main():
     os.close(fd)
     status = Path(name)
     status.unlink()  # absent means "not finished yet"
-    split = ["split", "-b", anchor, "--split=below", "--ratio", "40", "--label", args.label, "--json",
-             "--focus=" + ("false" if args.no_focus else "true"), "--shell=none"]
-    made = rex(*split, "--", "zsh", "-f", "-c", PANE, "zsh",
-               banner(args.why, args.context, args.impact, args.cwd), line, args.cwd, str(status))
-    if made.returncode:
-        raise SystemExit("rex split failed: " + made.stderr.strip())
-    block = json.loads(made.stdout)["block_ids"][0]
-    info = {"block": block, "command": line, "status_file": str(status)}
+    pane_cmd = ["zsh", "-f", "-c", PANE, "zsh", banner(args.why, args.context, args.impact, args.cwd), line,
+                args.cwd, str(status)]
+    layer = None if args.split else float_pane(anchor, pane_cmd, args.label, not args.no_focus)
+    if layer:
+        block, layer_id = layer
+    else:  # Floating layers need Rex's API; fall back to a split below the agent pane.
+        layer_id = None
+        made = rex("split", "-b", anchor, "--split=below", "--ratio", "40", "--label", args.label, "--json",
+                   "--focus=" + ("false" if args.no_focus else "true"), "--shell=none", "--", *pane_cmd)
+        if made.returncode:
+            raise SystemExit("rex split failed: " + made.stderr.strip())
+        block = json.loads(made.stdout)["block_ids"][0]
+    info = {"block": block, "layer": layer_id, "command": line, "status_file": str(status)}
     if not args.wait:
         print(json.dumps(info))
         print("已预填，等 xj 回车。用 --wait（后台运行）可在执行完成时被唤醒。", file=sys.stderr)
         return
     print(json.dumps({**info, "waiting": True}), flush=True)
     result = wait(status, block, args.timeout)
+    if layer_id and result["state"] != "ran":  # a ran pane closes itself on keypress; others would linger
+        close_layer(anchor, layer_id)
     print(json.dumps({**info, **result}))
     if result["state"] == "ran" and result["exit"] == 0:
         return
