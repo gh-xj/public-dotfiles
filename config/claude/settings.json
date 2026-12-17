@@ -100,6 +100,8 @@
     "command": "bash \"$HOME/.claude/statusline-command.sh\""
   },
   "enabledPlugins": {
+    "feature-dev@claude-code-plugins": true,
+    "frontend-design@claude-code-plugins": true,
     "gopls-lsp@claude-plugins-official": true,
     "pyright-lsp@claude-plugins-official": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
@@ -108,10 +110,28 @@
     "frontend-design@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
+    "rust-skills": {
+      "source": {
+        "source": "github",
+        "repo": "ZhangHanDong/rust-skills"
+      }
+    },
+    "claude-code-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-code"
+      }
+    },
     "claude-plugins-official": {
       "source": {
         "source": "github",
         "repo": "anthropics/claude-plugins-official"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
       }
     }
   },
@@ -127,5 +147,9 @@
     "claude-opus-5-5": {
       "effortLevel": "xhigh"
     }
-  }
+  },
+  "model": "sonnet",
+  "effortLevel": "xhigh",
+  "alwaysThinkingEnabled": true,
+  "autoDreamEnabled": true
 }
