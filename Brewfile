@@ -6,6 +6,7 @@ macos_major = MacOS.version.to_s.split(".").first.to_i
 brew "atuin" # needs: .zsh/bootstrap.zsh history
 brew "duti" # needs: config/macos/default-openers.duti
 brew "pngpaste" # needs: nvim markdown image paste
+brew "pinentry-mac" # needs: gpg-agent passphrase prompt (~/.gnupg/gpg-agent.conf)
 
 cask "font-symbols-only-nerd-font" # needs: Ghostty and Zed fonts
 cask "font-recursive-mono-nerd-font" # needs: RecMono* Nerd Font in Ghostty and Zed
