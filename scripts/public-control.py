@@ -457,7 +457,10 @@ class Control:
         report = self.generations()
         report["selection"] = "explicit" if self.flake or self.desired else "provide --flake or --generation to compare generated output"
         if live:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))  # the activation copy is this file alone
+            from settings_health import settings_undeclared
             report.update(programs=self.programs(), ghostty=self.ghostty(), settings_merge=settings_merge(self.home, self.repo, self.mutable_targets()),
+                          settings_undeclared=settings_undeclared(self.home, self.repo, self.mutable_targets()),
                           generated_links=link_health(self.home, self.active), mutable_link_migrations=self.detached(),
                           upstream_proposals=upstream_proposals(self.repo, self.overlay), jobs=job_outcomes(self.home),
                           pressure=self.pressure(), public_checkout=self.public_checkout(),
@@ -623,6 +626,10 @@ def main():
             print_plan(report)
         else:
             print(json.dumps(report, indent=2, ensure_ascii=False))
+        broken = [entry for item in (report.get("settings_undeclared") or {}).values()
+                  for entry in item.get("missing_hook_commands", [])] if args.command == "doctor" else []
+        if broken:
+            parser.exit(1, "hook commands that cannot run: " + "; ".join(broken) + "\n")
     except SafeError as error:
         parser.exit(1, str(error) + "\n")
     except (OSError, ValueError, TypeError, KeyError, RuntimeError):

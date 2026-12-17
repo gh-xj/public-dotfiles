@@ -51,7 +51,7 @@ activation three-way merges the declaration into the writable live file
 (`scripts/merge-settings.jq`). Declared keys follow the repo, keys removed from
 the repo disappear, runtime-only keys and array additions (such as permissions)
 survive. Changing a declared key in the app is reverted on the next apply; change
-it in the repo instead. Doctor's `settings_merge` names pending keys. Hooks call installed `agent-session` and `agent-pane-title` helpers.
+it in the repo instead. Doctor's `settings_merge` names pending keys. `settings_undeclared` lists live-only keys, hooks and permissions (counts and names only) and fails doctor when a hook command points at a program or script that does not exist. Hooks call installed `agent-session` and `agent-pane-title` helpers.
 The statusline synchronizes documented Claude names into Rex block names; see
 `docs/rex.md`.
 
