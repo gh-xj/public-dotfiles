@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Hand a human-only command to xj through a Rex split pane, and report back when it has run.
+
+The pane prints why above an editable, pre-filled prompt. xj reads it and presses Enter; the exit
+status then lands in a status file. Run with --wait in the background and the harness re-invokes the
+agent when the command has finished, was abandoned, or timed out.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+
+# zsh -f ignores user startup files. $1 banner, $2 prefilled line, $3 cwd, $4 status file.
+PANE = r'''
+print -r -- "$1"; print
+line=$2
+vared -p '%# ' line || { print -r -- '{"exit": null, "state": "cancelled"}' > "$4.tmp"; mv "$4.tmp" "$4"; exit 0 }
+if [[ -z ${line//[[:space:]]/} ]]; then print -r -- '{"exit": null, "state": "cancelled"}' > "$4.tmp"; mv "$4.tmp" "$4"; exit 0; fi
+[[ -n $3 ]] && cd -- "$3"
+eval "$line"
+rc=$?
+python3 -I -c 'import json,sys; print(json.dumps({"state": "ran", "exit": int(sys.argv[1]), "command": sys.argv[2]}))' "$rc" "$line" > "$4.tmp"
+mv "$4.tmp" "$4"
+print; print -r -- "已完成，exit=$rc，结果已回传。按任意键关闭。"
+read -k1
+'''
+
+
+def rex(*args):
+    return subprocess.run(["rex", *args], capture_output=True, text=True)
+
+
+def banner(why, context, impact, cwd):
+    lines = ["# 需要你确认并执行（agent 不能代做这一步）", "#", "# 原因: " + why]
+    if context:
+        lines.append("# 背景: " + context)
+    if impact:
+        lines.append("# 影响: " + impact)
+    if cwd:
+        lines.append("# 目录: " + cwd)
+    lines += ["#", "# 命令已预填、可编辑：确认后按 Enter 执行，Ctrl-C 放弃。"]
+    return "\n".join(lines)
+
+
+def status_dir():
+    root = Path(os.getenv("XDG_RUNTIME_DIR", str(Path.home() / ".cache"))) / "agent-handoff"
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return root
+
+
+def wait(status, block, timeout):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if status.exists():
+            return json.loads(status.read_text())
+        if rex("block", "inspect", block, "--json").returncode:  # pane closed without running
+            return json.loads(status.read_text()) if status.exists() else {"state": "abandoned", "exit": None}
+        time.sleep(1)
+    return {"state": "timeout", "exit": None}
+
+
+def main():
+    p = argparse.ArgumentParser(prog="agent-handoff", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--why", required=True, help="why a human must run it (one line)")
+    p.add_argument("--context", default="", help="what led here: the task and the evidence so far")
+    p.add_argument("--impact", default="", help="what the command changes and how to roll back")
+    p.add_argument("--cwd", default="", help="directory the command runs in")
+    p.add_argument("--label", default="Handoff", help="Rex block label")
+    p.add_argument("--no-focus", action="store_true", help="leave focus on the agent pane")
+    p.add_argument("--wait", action="store_true", help="block until the command has run; print the result JSON")
+    p.add_argument("--timeout", type=int, default=1800, help="seconds --wait allows xj (default 1800)")
+    p.add_argument("command", nargs=argparse.REMAINDER, help="-- COMMAND [ARG...] (shell-quoted into one line)")
+    args = p.parse_args()
+    command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not command:
+        p.error("a command after -- is required")
+    if any("\n" in part or "\r" in part for part in command):
+        p.error("command parts must be single-line; put multi-step work in a script")
+    anchor = os.getenv("REX_BLOCK", "")
+    if not anchor:
+        raise SystemExit("REX_BLOCK is unset: not inside a Rex pane; give xj the command in prose instead")
+
+    line = shlex.join(command)
+    fd, name = tempfile.mkstemp(prefix="h-", suffix=".json", dir=status_dir())
+    os.close(fd)
+    status = Path(name)
+    status.unlink()  # absent means "not finished yet"
+    split = ["split", "-b", anchor, "--split=below", "--ratio", "40", "--label", args.label, "--json",
+             "--focus=" + ("false" if args.no_focus else "true"), "--shell=none"]
+    made = rex(*split, "--", "zsh", "-f", "-c", PANE, "zsh",
+               banner(args.why, args.context, args.impact, args.cwd), line, args.cwd, str(status))
+    if made.returncode:
+        raise SystemExit("rex split failed: " + made.stderr.strip())
+    block = json.loads(made.stdout)["block_ids"][0]
+    info = {"block": block, "command": line, "status_file": str(status)}
+    if not args.wait:
+        print(json.dumps(info))
+        print("已预填，等 xj 回车。用 --wait（后台运行）可在执行完成时被唤醒。", file=sys.stderr)
+        return
+    print(json.dumps({**info, "waiting": True}), flush=True)
+    result = wait(status, block, args.timeout)
+    print(json.dumps({**info, **result}))
+    if result["state"] == "ran" and result["exit"] == 0:
+        return
+    raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

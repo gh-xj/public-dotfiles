@@ -23,6 +23,7 @@ in
       # Out-of-store: edits to scripts/agent-guard.py apply without a switch.
       ".local/bin/agent-guard" = mkRepoFile "scripts/agent-guard.py";
       ".local/bin/agent-job" = mkRepoFile "scripts/agent-job.py";
+      ".local/bin/agent-handoff" = mkRepoFile "scripts/agent-handoff.py";
     };
     home.packages = [ paneTitle session ];
     home.activation.mergeCodexHooks = lib.mkIf config.xj.publicDotfiles.agents.codexHooks.seed.enable (mkMergedSettingsActivation {

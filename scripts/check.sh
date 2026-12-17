@@ -30,6 +30,7 @@ python3 scripts/verify-generated-links.py "$generation" \
   --map "/Users/example/public-dotfiles=$repo_root"
 python3 scripts/test-agent-guard.py
 python3 scripts/test-agent-status.py
+python3 scripts/test-agent-handoff.py
 python3 scripts/test-apfs-size.py
 python3 scripts/test-workstation-pressure.py
 python3 scripts/test-lane.py
