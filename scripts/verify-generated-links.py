@@ -51,7 +51,7 @@ def owned_files(target):
     return set(target.rglob("*")) if target.is_dir() else {target}
 def repo_config_sources():
     sources = set()
-    allowed = {".zshenv", ".zprofile", ".zshrc", ".hushlogin", ".npmrc", ".claude/statusline-command.sh", ".codex/rules"}
+    allowed = {".zshenv", ".zprofile", ".zshrc", ".hushlogin", ".npmrc", ".bunfig.toml", ".claude/statusline-command.sh", ".codex/rules"}
     for path in generated.rglob("*"):
         if not path.is_symlink(): continue
         target = resolve(path)

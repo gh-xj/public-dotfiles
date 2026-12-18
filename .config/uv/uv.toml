@@ -1,0 +1,2 @@
+# Supply-chain hardening: ignore releases newer than a week.
+exclude-newer = "7 days"

@@ -40,6 +40,7 @@ in
       ".zshenv" = mkRepoFile ".zshenv" // { force = true; };
       ".zprofile" = mkRepoFile ".zprofile";
       ".zshrc" = mkRepoFile ".zshrc";
+      ".bunfig.toml" = mkRepoFile ".bunfig.toml";
     };
 
     xdg.configFile = {
@@ -47,6 +48,7 @@ in
       "lazygit" = mkRepoTree ".config/lazygit";
       "nvim" = mkRepoTree ".config/nvim";
       "starship.toml" = mkRepoFile ".config/starship.toml";
+      "uv/uv.toml" = mkRepoFile ".config/uv/uv.toml";
       "yazi" = mkRepoTree ".config/yazi";
     } // lib.optionalAttrs pkgs.stdenv.isDarwin {
       "amethyst" = mkRepoTree ".config/amethyst";
