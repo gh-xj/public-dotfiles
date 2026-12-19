@@ -44,6 +44,7 @@ in
     };
 
     xdg.configFile = {
+      "atuin/config.toml" = mkRepoFile ".config/atuin/config.toml";
       "bat" = mkRepoTree ".config/bat";
       "lazygit" = mkRepoTree ".config/lazygit";
       "nvim" = mkRepoTree ".config/nvim";

@@ -121,6 +121,9 @@ When Homebrew reports a trust error, identify the exact formula or cask.
 Homebrew auto-update. An installation dry run may still change trust state.
 Grant trust per formula or cask (`brew trust --formula`), never per tap, and
 use `brew unlink --formula` so a same-named tap cask is not matched.
+Undo a dry-run trust entry with `brew untrust --formula ...` (verify the
+subcommand against your Homebrew version). An interrupted `brew bundle` can
+re-link unlinked kegs, so re-run `task doctor` after `task apps`.
 [Homebrew trust options](https://docs.brew.sh/Manpage.html#trust-options-target)
 
 Expected: mise reports the file as trusted.

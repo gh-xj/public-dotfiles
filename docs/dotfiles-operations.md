@@ -162,7 +162,9 @@ global bin directories.
 When a gate starts failing after a tool upgrade, check `type -a TOOL` before
 debugging the source diff. Put project runtime pins in that project's mise
 file. On AC power, `caffeinate -s -w PID` can keep the Mac awake until an
-owned process exits.
+owned process exits. A keeper LaunchAgent with `RunAtLoad` and `KeepAlive`
+starts the daemon, reads its pid file (parse JSON pid files properly), then
+runs `exec caffeinate -s -w "$pid"`. On battery `-s` changes nothing.
 
 Atuin's current default config uses Enter to run the selected history item
 and Tab to edit it. Use `atuin config get enter_accept --resolved` to check

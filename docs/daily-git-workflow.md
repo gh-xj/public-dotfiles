@@ -46,6 +46,15 @@ with `git config --show-origin --get core.hooksPath`. In a linked worktree,
 chains to the global one needs `git config --global --path core.hooksPath`
 (expands `~`), a guard against double chaining, and `|| exit $?`.
 
+Fetches must never hang. Probe SSH with
+`timeout 20 ssh -o BatchMode=yes -o ConnectTimeout=10 -T git@HOST </dev/null`
+and fetch with
+`timeout 90 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch ...`.
+On timeout, fall back from the SSH URL to the HTTPS URL.
+
+To probe a `core.hooksPath` secret guard, use a GitHub-token, PEM or
+Slack-token shape; gitleaks 8.30 did not flag a bare AWS-style key.
+
 ## Before Commit
 
 1. Stage explicit paths only:

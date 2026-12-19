@@ -33,6 +33,7 @@ Say `[UNKNOWN]` early when evidence is missing. Separate current state from hist
 - When asked to resume one Rex session/block, target its exact block. Keep the memory gate active for bulk resume unless the user explicitly requests an override.
 - Human gates: on public lookup sites you may accept cookie or terms banners and enter xj's or family members' contact details into read-only lookup forms; do not persist those details. In logged-in portals, read-only navigation needs no confirmation. Still human-only: CAPTCHA, passwords and 2FA, signing or consenting to legal or financial documents, payments, and sending messages as xj.
 - zsh: never assign `path`, `status`, `pipestatus`, `prompt` or `argv` (lowercase `path` replaces `PATH`); write `${name}:ref`, not `$name:ref`; arrays are 1-indexed.
+- Shared git trees: in a repo with other sessions' changes, commit only your own: `git commit --only -- <paths>` for whole files, a temporary `GIT_INDEX_FILE` for hunks; never `rebase --autostash` over staged work. Fixtures and hook subprocesses unset `$(git rev-parse --local-env-vars)` before running git.
 - Status line: `ctx left N%` is the remaining context window, not usage.
 
 ## Resource Safety
