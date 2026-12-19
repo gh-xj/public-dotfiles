@@ -22,6 +22,11 @@ in
         runtimeInputs = [ pkgs.python3 ];
         text = ''exec python3 ${../../scripts/workstation-pressure.py} "$@"'';
       })
+      (pkgs.writeShellApplication {
+        name = "health-snapshot";
+        runtimeInputs = [ pkgs.python3 ];
+        text = ''exec python3 ${../../scripts/health-snapshot.py} "$@"'';
+      })
     ];
     home.file = lib.optionalAttrs pkgs.stdenv.isDarwin {
       ".amethyst.yml" = mkRepoFile ".config/amethyst/amethyst.yml";

@@ -39,4 +39,24 @@ with (patch.object(pressure, "read", return_value=base) as reader,
       patch.object(sys, "argv", ["workstation-pressure", "--sample", "0"]), patch("builtins.print")):
     assert pressure.main() == 1
     reader.assert_called_once()
+import tempfile
+ok_report = {"verdict": "ok", "swap_used_gib": 0, "ram_gib": 48}
+high = {**ok_report, "verdict": "high", "swap_used_gib": 17.0}
+with tempfile.TemporaryDirectory() as tmp:
+    state = Path(tmp)
+    with patch.object(pressure.subprocess, "run") as run:
+        pressure.notify(ok_report, 24, 3600, state, 1000)
+        run.assert_not_called()
+        pressure.notify(high, 24, 3600, state, 1000)
+        pressure.notify(high, 24, 3600, state, 1000 + 3600)  # inside the cooldown
+        assert run.call_count == 1 and run.call_args.args[0][:2] == ["/usr/bin/osascript", "-e"]
+        pressure.notify(high, 24, 3600, state, 1000 + 25 * 3600)
+        assert run.call_count == 2
+    record = json.loads((state / "jobs/workstation-pressure.json").read_text())
+    assert record == {"ok": True, "at": 1000 + 25 * 3600, "expires": 1000 + 28 * 3600, "detail": "ok"}
+    failing = Path(tmp) / "nogui"
+    with patch.object(pressure.subprocess, "run", side_effect=pressure.subprocess.CalledProcessError(1, "osascript")):
+        pressure.notify(high, 24, 3600, failing, 5)
+    assert json.loads((failing / "jobs/workstation-pressure.json").read_text())["detail"] == "notification-failed"
+    assert not (failing / "pressure.json").exists()  # a failed post does not start the cooldown
 print("macOS swap snapshot, paging rate, and pressure CLI fixtures passed")

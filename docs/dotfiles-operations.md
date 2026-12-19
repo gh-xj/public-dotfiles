@@ -120,6 +120,19 @@ or stale).
 seconds. Doctor uses `--sample 0` for a quick snapshot. The default high
 threshold is absolute swap use equivalent to 25% of physical memory.
 
+`--notify` posts at most one macOS notification per `--cooldown-hours` (24) when
+the verdict is not ok, and records `~/.local/state/public-dotfiles/jobs/workstation-pressure.json`
+so doctor reports a stale probe. A failed notification is recorded, not fatal.
+Set `xj.publicDotfiles.pressure.enable = true` (off by default; `interval`,
+`swapRamPercent`, `uptimeDays`, `cooldownHours`) to schedule it hourly.
+
+`health-snapshot [--json] [--diff OLD.json] [--watch]` prints a versioned,
+sorted snapshot (uptime days, 1-minute load, free percent of the home volume,
+and the pressure verdict) with an ok/attention/failing triage. It never prints
+argv, environment values, process names, ports, or socket paths; every probe has
+a timeout and stdin from /dev/null. `--watch` is opt-in: it notifies after three
+consecutive non-ok runs, then once per cooldown. It never terminates a process.
+
 Use `apfs-size PATH...` before deleting APFS-heavy trees. It prints ordinary
 allocated bytes beside `ATTR_CMNEXT_PRIVATESIZE` bytes and counts hardlinks
 once. A tree made entirely of clones of itself can report near-zero private

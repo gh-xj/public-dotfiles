@@ -15,6 +15,7 @@ in
     ./terminal.nix
     ./control.nix
     ./backup.nix
+    ./pressure.nix
     ./composition.nix
   ];
 
