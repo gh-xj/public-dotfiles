@@ -45,7 +45,8 @@ def main():
     git_env = {key: value for key, value in os.environ.items() if key not in names}
     result = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"], capture_output=True, text=True, env=git_env)
     repo = Path(result.stdout.strip() if result.returncode == 0 else cwd).name or "session"
-    subprocess.run(["agent-pane-title", "set", provider.capitalize() + " · " + repo], check=True)
+    prefix = "" if provider == "claude" else provider.capitalize() + " · "  # the default provider carries no prefix
+    subprocess.run(["agent-pane-title", "set", prefix + repo], check=True)
 
 
 if __name__ == "__main__":

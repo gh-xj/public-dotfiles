@@ -11,7 +11,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import shutil
 import signal
 import subprocess
@@ -29,12 +28,24 @@ def die(msg):
     sys.exit("lane: " + msg)
 
 
+def rex_bin():
+    """Rex CLI: PATH, then $REX_BIN_DIR, then common install dirs (a GUI-launched hook may lack the shell PATH)."""
+    found = shutil.which("rex")
+    if found:
+        return found
+    home = str(Path.home())
+    for d in (os.getenv("REX_BIN_DIR"), home + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"):
+        if d and os.access(d + "/rex", os.X_OK):
+            return d + "/rex"
+    die("rex not found: put it on PATH or set REX_BIN_DIR")
+
+
 def rex(*args, check=True):
     env = dict(os.environ)
     if env.get("LANE_SESSION"):  # a named session wins over the caller's own block
         env.pop("REX_BLOCK", None)
         env["REX_SESSION"] = env["LANE_SESSION"]
-    r = subprocess.run(["rex", *args], capture_output=True, text=True, env=env)
+    r = subprocess.run([rex_bin(), *args], capture_output=True, text=True, env=env)
     if check and r.returncode:
         die("rex %s failed: %s" % (args[0], r.stderr.strip()))
     return r.stdout
@@ -160,7 +171,11 @@ def transcript(sid):
 
 
 def argv_model(pid):
-    args = shlex.split(subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout)
+    """ps prints argv space-joined (not shell-quoted) and model ids contain no spaces, so split on whitespace and
+    ignore everything after the first `--` (the prompt)."""
+    args = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout.split()
+    if "--" in args:
+        args = args[:args.index("--")]
     for i, a in enumerate(args):
         if a == "--model" and i + 1 < len(args):
             return args[i + 1]
@@ -240,7 +255,11 @@ def tail(block, n=8):
 
 
 def has_draft(block):
-    lines = rex("capture", "-b", block, "--trim", check=False).splitlines()[-8:]
+    lines = [l.replace("\u00a0", " ") for l in rex("capture", "-b", block, "--trim", check=False).splitlines()]
+    rules = [i for i, l in enumerate(lines) if re.match(r"^[─-]{4,}", l)]
+    if len(rules) >= 2:  # only the input box counts: an echoed earlier prompt above it is not a draft
+        return any(l.strip(" >❯") for l in lines[rules[-2] + 1:rules[-1]])
+    lines = lines[-8:]
     return any(re.match(r"^\W*[>❯]\s+\S", l) for l in lines)
 
 

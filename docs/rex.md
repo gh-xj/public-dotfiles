@@ -53,7 +53,9 @@ Claude Code's own session records.
   (`--unwrap` joins soft wraps only). The picker is a stopgap for tmux's
   `fzf-url`; the intended fix is an official Rex mechanism (a URL picker or
   link-detection action that understands the alternate screen), not more
-  scripting here. Until then use terminal click / cmd+click.
+  scripting here. Until then use terminal click / cmd+click. A GUI-launched
+  Rex server may have a minimal PATH, so `init.lua` resolves the CLI itself
+  (`$REX_CLI`, `~/.local/bin`, Homebrew) and `fzf-url.sh` extends PATH.
 - **Copy mode does not freeze.** Rex copy mode keeps following live output
   that scrolls the screen, and no setting for freezing it was found in
   `rex actions` or `rex api list`.

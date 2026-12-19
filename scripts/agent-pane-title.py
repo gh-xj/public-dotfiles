@@ -5,9 +5,21 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import unicodedata
+
+
+def rex_bin():
+    """Rex CLI for hooks that may run without the shell PATH; falls back silently to the bare name."""
+    found = shutil.which("rex")
+    if found:
+        return found
+    for d in (os.getenv("REX_BIN_DIR"), str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"):
+        if d and os.access(d + "/rex", os.X_OK):
+            return d + "/rex"
+    return "rex"
 
 
 def main():
@@ -43,7 +55,7 @@ def main():
             old = {"label": "", "native": ""}
 
         def rename(text):
-            subprocess.run(["rex", "block", "rename", block, text], check=True, capture_output=True)
+            subprocess.run([rex_bin(), "block", "rename", block, text], check=True, capture_output=True)
 
         if old["label"] == label:
             return
@@ -51,7 +63,7 @@ def main():
             if old["label"]:
                 native = old["native"]
             else:
-                shown = subprocess.run(["rex", "block", "inspect", block, "--json"], capture_output=True, text=True)
+                shown = subprocess.run([rex_bin(), "block", "inspect", block, "--json"], capture_output=True, text=True)
                 native = json.loads(shown.stdout)["block"]["label"] if shown.returncode == 0 else ""
             rename(label)
         else:

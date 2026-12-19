@@ -295,8 +295,52 @@ class Lane(unittest.TestCase):
         self.assertNotIn("map1", self.bad("close", "nosuch"))  # unknown lane: refuses, names nothing
 
 
+class Pure(unittest.TestCase):
+    """lane internals that need no Rex server."""
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location("lane", LANE)
+        cls.lane = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.lane)
+        cls.mock = mock
+
+    def model(self, out):
+        r = subprocess.CompletedProcess([], 0, stdout=out)
+        with self.mock.patch.object(self.lane.subprocess, "run", return_value=r):
+            return self.lane.argv_model(1)
+
+    def test_argv_model_ignores_prompt(self):
+        self.assertEqual(self.model("claude --model claude-example-model -- it's \"odd\n--model fake"), "claude-example-model")
+        self.assertEqual(self.model("claude --model=m1 hello"), "m1")
+        self.assertIsNone(self.model("claude -- --model fake"))
+        self.assertIsNone(self.model("claude"))
+
+    def draft(self, text):
+        with self.mock.patch.object(self.lane, "rex", return_value=text):
+            return self.lane.has_draft("b")
+
+    def test_draft_reads_only_the_input_box(self):
+        rule = "-" * 20
+        self.assertFalse(self.draft("> /model x\nreply\n%s\n>\u00a0\n%s\nstatus" % (rule, rule)))
+        self.assertTrue(self.draft("> /model x\n%s\n> typed text\n%s\nstatus" % (rule, rule)))
+        self.assertTrue(self.draft("old\n> typed"))  # no box: the old check
+
+    def test_rex_bin_resolution(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d) / "rex"
+            exe.write_text("#!/bin/sh\n")
+            exe.chmod(0o755)
+            with self.mock.patch.dict(os.environ, {"PATH": "/nonexistent", "REX_BIN_DIR": d}):
+                self.assertEqual(self.lane.rex_bin(), str(exe))
+            with self.mock.patch.dict(os.environ, {"PATH": d}):
+                self.assertEqual(self.lane.rex_bin(), str(exe))
+
+
 if __name__ == "__main__":
     if not shutil.which("rex"):
         print("skip: rex is not installed")
+        unittest.main(argv=[sys.argv[0], "Pure"])
         sys.exit(0)
     unittest.main()

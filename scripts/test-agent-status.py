@@ -83,10 +83,14 @@ try:
     assert label_of(session, block) == "x" * 80, "outside a Rex block the helper is a no-op"
     run("agent-pane-title", "clear")
     run("agent-session", "claude", "start", stdin=json.dumps({"session_id": "s1", "cwd": str(repo)}))
-    assert label_of(session, block) == "Claude · " + repo.name
+    assert label_of(session, block) == repo.name
+    run("agent-session", "codex", "start", stdin=json.dumps({"session_id": "s2", "cwd": str(repo)}))
+    assert label_of(session, block) == "Codex · " + repo.name, "non-default providers are prefixed"
+    run("agent-pane-title", "clear")
+    run("agent-session", "claude", "start", stdin=json.dumps({"session_id": "s1", "cwd": str(repo)}))
     # A detached hook from a process outside the block must not clear its identity.
     run("agent-session", "claude", "end", stdin=json.dumps({"session_id": "s1"}))
-    assert label_of(session, block) == "Claude · " + repo.name
+    assert label_of(session, block) == repo.name
     # The same hook run by a process that belongs to a block clears that block.
     flag = tmp / "go"
     inside = tmp / "inside.sh"
@@ -94,11 +98,11 @@ try:
                       'printf \'{"session_id":"s1"}\' | agent-session claude end\nsleep 30\n' % flag)
     inside.chmod(0o755)
     other = json.loads(rx("split", "-b", block, "--split=right", "--shell=none", "--focus=false", "--json", "--", str(inside)))["block_ids"][0]
-    subprocess.run(["agent-pane-title", "set", "Claude · inner"], env=dict(env, REX_BLOCK=other), check=True)
-    assert label_of(session, other) == "Claude · inner"
+    subprocess.run(["agent-pane-title", "set", "inner"], env=dict(env, REX_BLOCK=other), check=True)
+    assert label_of(session, other) == "inner"
     flag.touch()
-    assert wait_for(lambda: label_of(session, other) != "Claude · inner"), "an end hook from inside the block clears it"
-    assert label_of(session, block) == "Claude · " + repo.name, "and leaves other blocks alone"
+    assert wait_for(lambda: label_of(session, other) != "inner"), "an end hook from inside the block clears it"
+    assert label_of(session, block) == repo.name, "and leaves other blocks alone"
 finally:
     server.terminate()
     try:

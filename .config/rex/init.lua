@@ -75,13 +75,33 @@ rex.bind("shift+cmd+c", "copy_enter")
 -- ctrl+s ctrl+u / ctrl+s ctrl+d: page up/down. In a full-screen (alt-screen) program
 -- such as the Claude Code TUI there is no scrollback, so forward PageUp/PageDown to
 -- the program instead of entering copy mode.
+-- A GUI-launched Rex server may lack ~/.local/bin on PATH, so resolve the CLI once.
+-- Build the candidate list with table.insert: a nil REX_CLI would leave a hole at index 1
+-- and make ipairs stop immediately.
+local rex_cli_path
+local function rex_cli()
+  if rex_cli_path then return rex_cli_path end
+  local candidates = {}
+  local home = os.getenv("HOME") or ""
+  if os.getenv("REX_CLI") then table.insert(candidates, os.getenv("REX_CLI")) end
+  table.insert(candidates, home .. "/.local/bin/rex")
+  table.insert(candidates, "/opt/homebrew/bin/rex")
+  table.insert(candidates, "/usr/local/bin/rex")
+  for _, c in ipairs(candidates) do
+    if rex.exec({ "/bin/sh", "-c", 'test -x "$1"', "sh", c }).ok then
+      rex_cli_path = c
+      return c
+    end
+  end
+  return "rex"
+end
 local function in_alt_screen(block_id)
-  local r = rex.exec({ "rex", "do", "com.superlogical.terminal.modes", "-b", block_id })
+  local r = rex.exec({ rex_cli(), "do", "com.superlogical.terminal.modes", "-b", block_id })
   return r.ok and r.stdout:find('"screen":"alternate"', 1, true) ~= nil
 end
 rex.action{ name = "page_up", title = "Page Up (copy mode or forward to app)", run = function(ctx)
   if in_alt_screen(ctx.block_id) then
-    rex.exec({ "rex", "send-key", "-b", ctx.block_id, "pageup" })
+    rex.exec({ rex_cli(), "send-key", "-b", ctx.block_id, "pageup" })
   else
     rex.client.queue("pane.copy_mode.enter")
     rex.client.queue("client.mode.enter", { name = "vimcopy" })
@@ -90,7 +110,7 @@ rex.action{ name = "page_up", title = "Page Up (copy mode or forward to app)", r
 end }
 rex.action{ name = "page_down", title = "Page Down (forward to app)", run = function(ctx)
   if in_alt_screen(ctx.block_id) then
-    rex.exec({ "rex", "send-key", "-b", ctx.block_id, "pagedown" })
+    rex.exec({ rex_cli(), "send-key", "-b", ctx.block_id, "pagedown" })
   end
 end }
 rex.bind("ctrl+s>ctrl+u", "page_up")
@@ -107,8 +127,9 @@ rex.bind("vimcopy/shift+k", "pane.copy_mode.move", { to = "up", count = 5 })
 -- fzf URL picker (tmux-fzf-url: prefix + u). Opens a split below, fzf-selects URLs
 -- from the source pane's screen + scrollback, `open`s them, split closes on exit.
 rex.action{ name = "fzf_url", title = "Pick URL from Pane (fzf)", run = function(ctx)
-  rex.exec({ "rex", "split", "-b", ctx.block_id, "--split=below", "--ratio=40", "--",
-             os.getenv("HOME") .. "/.config/rex/fzf-url.sh", ctx.block_id })
+  local r = rex.exec({ rex_cli(), "split", "-b", ctx.block_id, "--split=below", "--ratio=40", "--",
+                       os.getenv("HOME") .. "/.config/rex/fzf-url.sh", ctx.block_id })
+  if not r.ok then error("fzf_url: rex split failed: " .. tostring(r.stderr)) end
 end }
 rex.bind("ctrl+s>u", "fzf_url")
 

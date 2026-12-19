@@ -4,11 +4,11 @@
 
 input=$(cat)
 
+# agent.name/session_name come from this JSON; the SessionStart fallback uses the repo name
+# instead. Claude is the default provider, so its labels carry no prefix.
 label=$(printf '%s' "$input" | jq -r '
   (.session_name // "") as $s | (.agent.name // "") as $a |
-  if $s != "" and $a != "" then "Claude/" + $a + " · " + $s
-  elif $s != "" then "Claude · " + $s
-  elif $a != "" then "Claude/" + $a else "" end')
+  if $s != "" and $a != "" then $a + " · " + $s else $a + $s end')
 if command -v agent-pane-title >/dev/null 2>&1; then
     if [[ -n "$label" ]]; then
         agent-pane-title set "$label" 2>/dev/null || true
