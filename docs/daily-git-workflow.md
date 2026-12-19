@@ -55,6 +55,19 @@ On timeout, fall back from the SSH URL to the HTTPS URL.
 To probe a `core.hooksPath` secret guard, use a GitHub-token, PEM or
 Slack-token shape; gitleaks 8.30 did not flag a bare AWS-style key.
 
+## Secret-scan hook
+
+`.githooks/pre-commit` runs `gitleaks protect --staged --redact` and fails
+closed when `gitleaks` is missing. Enable it per clone with
+`git config core.hooksPath .githooks`, or chain it from an existing hooks
+directory (`exec .githooks/pre-commit "$@"`). `.gitleaks.toml` extends the
+default rules and allowlists only SHAs adjacent to the word `commit`, Go `h1:`
+checksums and one placeholder stopword; never widen it to hide a real secret.
+`scripts/check.sh` preflights required tools (`missing required tool: <name>`),
+and `scripts/test-gitleaks-hook.py` proves the hook with a fake binary under an
+isolated `HOME`/`XDG_*`/`TMPDIR`. Whole-tree scanning stays in
+`scripts/verify-public-tree.py`.
+
 ## Before Commit
 
 1. Stage explicit paths only:

@@ -5,6 +5,13 @@ set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+# Fail early and readably when a tool the gate shells out to is absent.
+missing=0
+for tool in git python3 nix task gitleaks zsh; do
+  command -v "$tool" >/dev/null 2>&1 || { printf 'missing required tool: %s (install via nix shell nixpkgs#%s)\n' "$tool" "$tool" >&2; missing=1; }
+done
+[ "$missing" -eq 0 ] || exit 1
+
 nix_cmd() {
   nix --extra-experimental-features "nix-command flakes" "$@"
 }
@@ -44,6 +51,7 @@ python3 scripts/test-karabiner.py
 python3 scripts/test-provenance.py
 python3 scripts/test-public-control.py "$generation"
 python3 scripts/test-check-guards.py
+python3 scripts/test-gitleaks-hook.py
 python3 scripts/test-paste-bundle.py
 python3 scripts/test-skill-sync.py
 python3 scripts/test-live-manifest.py

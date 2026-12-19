@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fail-closed secret scan of staged changes. Enable with:
+#   git config core.hooksPath .githooks
+command -v gitleaks >/dev/null 2>&1 || { echo "gitleaks is required to commit; install it (nix shell nixpkgs#gitleaks)" >&2; exit 1; }
+exec gitleaks protect --staged --source . --redact --no-banner
