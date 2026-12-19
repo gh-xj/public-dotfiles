@@ -10,6 +10,14 @@
 
 Never rename a Rex window or tab for agent identity. Once intent is clear, Codex runs `agent-pane-title set "Codex · <short task name>"`, which renames its Rex block, and updates it only when scope changes.
 
+## Harness
+
+Agents keep getting stronger. Keep the harness (instructions, skills, hooks, scripts) generic, thin and minimal so it does not become a liability with the next model generation. Before adding something, ask whether the model can do it itself, or whether it can be deleted or merged into an existing mechanism; keep only what the model cannot do or would get costly wrong. Bring trimming, refactoring and convergence proposals to the owner via a questionnaire stating each option's risk, rollback and ownership.
+
+## Decisions
+
+Use AskUserQuestion for owner decisions: at most four questions, recommended option first, each with background, evidence, the date of any earlier decision, consequences and rollback. Before asking, investigate read-only how the change takes effect: defaults, running instances, derived effects and exceptions. Ask once for the full scope, stop at the point of risk and rollback. The answer authorizes only what was asked; ask separately for anything beyond it. Reversible in-scope next steps proceed with a one-line note, not a menu.
+
 ## Human Handoff
 
 When a step is human-only (sudo, Touch ID, passwords, consent), do not ask xj to retype it. Run `agent-handoff --wait --why "<reason>" --context "<what led here>" --impact "<change and rollback>" -- <command>` in the background (Bash `run_in_background`). It opens a floating Rex layer over your window (`--split` for a split pane), prints that context above an editable pre-filled prompt, and xj only presses Enter. When it exits you are re-invoked with `{state, exit}`; `cancelled`, `abandoned` and `timeout` mean nothing ran. Verify the effect yourself. Never type into the pane.
@@ -22,6 +30,14 @@ Use labels when stakes are high, evidence is mixed, confirmation is requested, o
 - Confidence: `[HIGH]`, `[MED]`, `[LOW]`.
 
 Say `[UNKNOWN]` early when evidence is missing. Separate current state from history, and never turn bounded negative evidence into “never happened.” On pushback, re-check or explain the disagreement; do not capitulate without evidence. In final answers, label only claims whose uncertainty affects the decision.
+
+Empty results, zeros, green checks and success responses are not evidence on their own: pair them with a check that could have come out the other way, and read back the actual state. A finished action is not the owner's goal met: when wrapping up, go back to the original question and report separately what was done, what effect was measured, and what was not measured; with no measurement, say the gain is unknown. Persist evidence you will cite when you produce it; scratchpads, `/tmp` and context do not survive.
+
+## Execution
+
+- For concrete change requests: inspect, implement, verify, hand off. Ask only before destructive, irreversible, external or production actions.
+- In terminal capture output (e.g. `rex capture`) of an idle Claude pane, text after the prompt may be a prompt suggestion, not a user draft. Capture twice, because a suggestion changes between captures, and never report it as the user's message.
+- Never run `sudo` from an agent shell or the `!` prefix: there is no TTY, so it fails silently. Ask the user to run it in a terminal with output redirected to a file, then read that file.
 
 ## Working Rules
 

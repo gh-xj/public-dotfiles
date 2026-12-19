@@ -139,25 +139,10 @@ here.
 
 ## Bootstrap Sequence
 
-Build the public Home Manager example without applying it:
-
-```bash
-nix build .#
-```
-
-To apply the public baseline directly on a standalone machine, clone the repo
-and run:
-
-```bash
-task apply
-```
-
-For private machines, `private-config` imports this public baseline and adds
-only private overlay state:
-
-- `~/.claude/settings.local.json`
-- plugins, skills, auth, trust lists, mutable Codex config sections, and
-  provider overrides
+Bootstrap steps (`nix build .#`, `task apply`) live in `docs/bootstrap.md`.
+Private overlays import this public baseline and add only private state (local
+settings, plugins, auth, trust lists, provider overrides); see
+`docs/downstream-composition.md`.
 
 ## Verification
 
