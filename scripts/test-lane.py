@@ -327,6 +327,40 @@ class Pure(unittest.TestCase):
         self.assertTrue(self.draft("> /model x\n%s\n> typed text\n%s\nstatus" % (rule, rule)))
         self.assertTrue(self.draft("old\n> typed"))  # no box: the old check
 
+    def vt(self, box, session=None, title=""):
+        rule = "\x1b[2m" + "-" * 20 + title + "\x1b[0m"
+        with self.mock.patch.object(self.lane, "rex", return_value="> /model x\nreply\n%s\n%s\n%s\nstatus" % (rule, box, rule)) as m:
+            got = self.lane.has_draft("b", session)
+        return got, m.call_args.args
+
+    def test_draft_vt_capture(self):
+        self.assertFalse(self.vt("> \x1b[2mtry something\x1b[0m")[0])  # dim suggestion
+        self.assertFalse(self.vt("> 1. Yes")[0])  # question-menu pick
+        self.assertFalse(self.vt(">\u00a0")[0])
+        self.assertTrue(self.vt("> typed text")[0])
+        self.assertTrue(self.vt("> \x1b[2mhint\x1b[0m typed", title=" title ")[0])  # titled wide-pane rule bounds the box
+        self.assertEqual(self.vt("> x", session="s1")[1][:2], ("capture", "-s"))
+        self.assertIn("--format=vt", self.vt("> x")[1])
+        self.assertNotIn("-s", self.vt("> x")[1])
+
+    def test_rex_bin_versions_and_fallbacks(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rex_cli", Path(LANE).parent / "lib/rex_cli.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as d:
+            for v in ("9", "10", "x"):
+                exe = Path(d) / "Versions" / v / "bin/rex"
+                exe.parent.mkdir(parents=True)
+                exe.write_text("#!/bin/sh\n")
+                exe.chmod(0o755)
+            env = {"PATH": "/nonexistent", "HOME": d, "REX_APP_SUPPORT": d}
+            self.assertEqual(mod.find_rex(env), str(Path(d) / "Versions/10/bin/rex"))
+            self.assertEqual(mod.find_rex(dict(env, REX_BIN=d + "/Versions/9/bin/rex")), d + "/Versions/9/bin/rex")
+            plain = Path(d) / "rex"
+            plain.write_text("#!/bin/sh\n")  # not executable: never accepted
+            self.assertNotEqual(mod.find_rex({"PATH": "/nonexistent", "HOME": d, "REX_BIN_DIR": d}), str(plain))
+
     def test_rex_bin_resolution(self):
         with tempfile.TemporaryDirectory() as d:
             exe = Path(d) / "rex"

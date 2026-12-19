@@ -5,7 +5,7 @@ let
   lane = pkgs.writeShellApplication {
     name = "lane";
     runtimeInputs = [ pkgs.python3 ];
-    text = ''exec python3 ${../../scripts/lane.py} "$@"'';
+    text = ''PYTHONPATH=${../../scripts/lib} exec python3 ${../../scripts/lane.py} "$@"'';
   };
 in
 {

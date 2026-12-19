@@ -39,11 +39,12 @@ fi
 branch=$(git_ symbolic-ref --quiet --short HEAD || git_ rev-parse --short HEAD)
 
 branch_symbol=$'\xef\x90\x98 '  # [git_branch] symbol in .config/starship.toml
-bold_cyan=$'\e[1;36m' bold_purple=$'\e[1;35m' bold_yellow=$'\e[1;33m' bold_red=$'\e[1;31m' reset=$'\e[0m'
+bold_cyan=$'\e[1;36m' bold_purple=$'\e[1;35m' bold_yellow=$'\e[1;33m' bold_red=$'\e[1;31m' bold_green=$'\e[1;32m' reset=$'\e[0m'
 
 out=""
 # [hostname]: ssh_only
 [[ -n "${SSH_CONNECTION:-}" ]] && out+="on ${bold_red}$(hostname -s)${reset} "
+[[ -n "$label" ]] && out+="${bold_green}${label}${reset} "
 out+="${bold_cyan}${path}${reset}"
 [[ -n "$branch" ]] && out+=" on ${bold_purple}${branch_symbol}${branch}${reset}"
 [[ -n "$model" ]] && out+="  ${model}"

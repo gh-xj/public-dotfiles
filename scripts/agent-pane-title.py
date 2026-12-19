@@ -5,21 +5,18 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import unicodedata
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))  # nix wrappers use PYTHONPATH instead
+from rex_cli import find_rex  # noqa: E402
+
+
 def rex_bin():
-    """Rex CLI for hooks that may run without the shell PATH; falls back silently to the bare name."""
-    found = shutil.which("rex")
-    if found:
-        return found
-    for d in (os.getenv("REX_BIN_DIR"), str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"):
-        if d and os.access(d + "/rex", os.X_OK):
-            return d + "/rex"
-    return "rex"
+    """A hook must never break on a missing Rex CLI: fall back silently to the bare name."""
+    return find_rex() or "rex"
 
 
 def main():

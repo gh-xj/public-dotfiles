@@ -18,6 +18,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))  # nix wrappers use PYTHONPATH instead
+from rex_cli import find_rex  # noqa: E402
+
 CONFIG = Path(os.getenv("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 STATE = Path(os.getenv("LANE_STATE") or Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "lane/state.json")
 MODES = ["plan", "default", "acceptEdits", "auto", "bypassPermissions"]  # least to most permissive
@@ -29,15 +32,8 @@ def die(msg):
 
 
 def rex_bin():
-    """Rex CLI: PATH, then $REX_BIN_DIR, then common install dirs (a GUI-launched hook may lack the shell PATH)."""
-    found = shutil.which("rex")
-    if found:
-        return found
-    home = str(Path.home())
-    for d in (os.getenv("REX_BIN_DIR"), home + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"):
-        if d and os.access(d + "/rex", os.X_OK):
-            return d + "/rex"
-    die("rex not found: put it on PATH or set REX_BIN_DIR")
+    """Interactive lane commands need a real Rex CLI; see lib/rex_cli.py for the lookup order."""
+    return find_rex() or die("rex not found: put it on PATH or set REX_BIN_DIR")
 
 
 def rex(*args, check=True):
@@ -254,12 +250,28 @@ def tail(block, n=8):
     return "\n".join(rex("capture", "-b", block, "--trim", check=False).rstrip().splitlines()[-n:])
 
 
-def has_draft(block):
-    lines = [l.replace("\u00a0", " ") for l in rex("capture", "-b", block, "--trim", check=False).splitlines()]
-    rules = [i for i, l in enumerate(lines) if re.match(r"^[─-]{4,}", l)]
-    if len(rules) >= 2:  # only the input box counts: an echoed earlier prompt above it is not a draft
-        return any(l.strip(" >❯") for l in lines[rules[-2] + 1:rules[-1]])
-    lines = lines[-8:]
+SGR = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+DIM = re.compile(r"\x1b\[2m.*?(?=\x1b\[(?:0?m|22m)|$)")  # an SGR-2 run: Claude's dim input suggestion
+
+
+def box_text(capture):
+    """Lines of the input box from a VT capture, or None when no box is found. A rule is a line starting with a
+    run of dashes (a wide pane's top rule may end with the block title); dim suggestions are not typed text."""
+    raw = [l.replace("\u00a0", " ") for l in capture.splitlines()]
+    rules = [i for i, l in enumerate(raw) if re.match(r"^[─-]{5,}", SGR.sub("", l))]
+    if len(rules) < 2:
+        return None
+    return [SGR.sub("", DIM.sub("", l)) for l in raw[rules[-2] + 1:rules[-1]]]
+
+
+def has_draft(block, session=None):
+    """Typed text in the block's input box. `session` is for blocks of another Rex session (-s)."""
+    target = ["-s", session] if session else []
+    out = rex("capture", *target, "-b", block, "--format=vt", check=False)
+    box = box_text(out)
+    if box is not None:  # only the box counts: an echoed earlier prompt above it is not a draft
+        return any(l.strip(" >❯") and not re.match(r"^\W*\d+\.\s", l) for l in box)  # "> 1. x" is a menu pick
+    lines = [SGR.sub("", DIM.sub("", l)) for l in out.rstrip().splitlines()][-8:]
     return any(re.match(r"^\W*[>❯]\s+\S", l) for l in lines)
 
 
@@ -476,7 +488,7 @@ def listing(a):
             rows.append((idle_age(rec) or -1, r))
     for age, r in sorted(rows, key=lambda x: -x[0]):
         print("%s\t%s\t%s\tidle %s\tdraft %s" % (r["block"], lane_name(r) or "-", r["rec"].get("status", "?"),
-              "?" if age < 0 else "%dm" % (age // 60), "yes" if has_draft(r["block"]) else "no"))
+              "?" if age < 0 else "%dm" % (age // 60), "yes" if has_draft(r["block"], r.get("session")) else "no"))
 
 
 def done(a):

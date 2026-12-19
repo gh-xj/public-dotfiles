@@ -6,7 +6,7 @@ let
   paneTitle = pkgs.writeShellApplication {
     name = "agent-pane-title";
     runtimeInputs = [ pkgs.python3 ];
-    text = ''exec python3 ${../../../scripts/agent-pane-title.py} "$@"'';
+    text = ''PYTHONPATH=${../../../scripts/lib} exec python3 ${../../../scripts/agent-pane-title.py} "$@"'';
   };
   session = pkgs.writeShellApplication {
     name = "agent-session";
