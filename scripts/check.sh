@@ -54,6 +54,7 @@ python3 scripts/test-check-guards.py
 python3 scripts/test-gitleaks-hook.py
 python3 scripts/test-paste-bundle.py
 python3 scripts/test-skill-sync.py
+python3 scripts/test-downstream-overlay.py
 python3 scripts/test-live-manifest.py
 "$check_python" scripts/test-activation-guards.py "$generation"
 PATH="$generation/home-path/bin:$PATH" zsh -f scripts/test-zsh-startup.zsh

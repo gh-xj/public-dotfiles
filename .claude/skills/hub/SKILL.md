@@ -49,5 +49,12 @@ only, and nothing else depends on it.
   to confirm in its own pane (credentials, production changes), do not relay: tell the user which pane.
 - A pane run by another agent CLI cannot message back: use that CLI's own queue command, judge the end of its turn
   from the whole scrollback (`rex capture -b <block> --trim`), and `lane close --force` only once it is idle.
+- Cost-aware model choice: use the least expensive model that reliably does the job. Keep stronger or slower models
+  for hard reasoning, review and debugging, not mechanical edits, searches or formatting. Give narrow tasks to a
+  smaller lane and keep the hub on a model that can integrate results. Do not run the same expensive work in parallel
+  when one lane can own it.
+- Parallelism: split only genuinely independent work; give each lane a self-contained brief and concrete paths. Cap
+  local workers at 16 and total fan-out at 24. After a quota or resource error, inspect completed work before
+  spawning more lanes. Do not keep idle lanes open without a reason.
 
 Everything else is your judgment.

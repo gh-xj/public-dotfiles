@@ -33,6 +33,26 @@ a `.claude` parent symlink into its repository), set
 owner preserves the live settings and merges required public integration itself;
 do not disable all helper delivery.
 
+## Extension layer for a public Python script
+
+A documented pattern, not a stable API: public internal function names may change, so each overlay re-runs its tests
+against the pinned public revision. Prefer an upstream option or hook when the behavior is generic; use this only for
+downstream-specific behavior, and propose a stable hook if more than one downstream overrides the same function.
+
+- Inject the public script path (argument or env, never a hardcoded store hash), load it with `importlib`, override
+  a few functions, then call its `main`. See `examples/downstream/script-overlay.py`.
+- Test by copying the public script to a temporary path, loading the overlay against that copy, and asserting the
+  override; `skipUnless` the public source exists. See `scripts/test-downstream-overlay.py`.
+- Keep gateway names, model tiers and private markers out of the public example.
+
+Remote agent-lane probes worth reusing downstream (the supervisor itself stays downstream):
+
+- Memory: read container cgroup limits when set, else `/proc/meminfo`; do not depend on `free`.
+- Stalled pane: hash the screen and flag a stall when the digest is unchanged across ticks and a configurable
+  waiting-prompt regex matches; an idle prompt is not a stall.
+- Health freshness: pair a healthy endpoint with a "last refresh" timestamp.
+- Tick contract: atomic queue/metrics writes (temp file + rename), exit codes ok/attention/error, bounded timeout.
+
 ## Manifest-driven live links
 
 `publicDotfilesDelivery.mkRepoFilesFromManifest` is a convenience over
