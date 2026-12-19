@@ -29,3 +29,9 @@ Mutable agent links detach before old-generation cleanup; any set `DRY_RUN`
 leaves them intact. Explicit seed opt-outs and downstream `home.file` ownership
 win, and unproven foreign links are untouched. Ghostty's parent directory is
 checked before link collision handling.
+
+## Live Checkout Is the Config Source
+
+With live repo links the working-tree branch and HEAD are the live config
+source. Check out the target branch before `home-manager switch`, and do the
+same when migrating or switching branches.

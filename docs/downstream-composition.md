@@ -120,6 +120,35 @@ the downstream lock and `nix eval` load-bearing `xj.publicDotfiles` options,
 since an upstream default flip does not conflict. Keep a bridge commit until
 `origin/main` contains the change, and let one session own the overlay branch.
 
+## Move an overlay branch offline
+
+Run `git bundle create FILE BRANCH main` so the bundle carries the base the
+overlay sits on. On the target, `git bundle verify FILE`, then
+`git fetch FILE BRANCH:refs/remotes/bundle/BRANCH` and fast-forward the target
+branch from that ref, then re-pin the downstream lock. A bundle can contain
+local commits: treat it as a private channel and never commit it or its history
+to this repo. Keep overlay branches short-lived; this is a transport, not a
+reason to hold local commits.
+
+## Temporary build-time patch of a public script
+
+Use this only as a temporary unblock; still file the change as an upstream
+proposal. In the downstream build, copy the public script into a build
+directory (take it with `builtins.path` or an explicit path into the public
+source), apply a small reviewed patch with `patch --batch --fuzz=0` so stale
+context fails the build, then run isolated tests against the patched file
+(`python3 -I`, fake binaries, temporary `HOME` and state directories, failure
+paths as well as success). The patched script is the build output. Remove the
+patch and its tests together once upstream contains the behavior.
+
+```diff
+--- a/scripts/example.py
++++ b/scripts/example.py
+@@ -1,3 +1,3 @@
+-GREETING = "hello"
++GREETING = "hello, overlay"
+```
+
 ## Migration checklist
 
 1. Move the local host into the private flake; import the public module rather

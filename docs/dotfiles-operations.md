@@ -57,6 +57,23 @@ them. Sparkle and Squirrel stage an update and install it on a real quit
 build until then. macOS updates follow a root-owned policy that agents never
 change; a background OS-update download is a known stall trigger on a Mac
 short of memory.
+
+`task doctor` prints an info-only count from `brew outdated --quiet` (local
+cache, auto-update off, never a failure). Upgrades stay human-owned: no
+scheduled `brew upgrade`, no autoupdate tap, and no `brew bundle cleanup --force`.
+
+## Author a LaunchAgent
+
+Pick `StartCalendarInterval` for a wall-clock job that must catch up after
+sleep and `StartInterval` for periodic checks. Resident daemons use `RunAtLoad`
+with `KeepAlive` and a `ThrottleInterval`. Background jobs set `Nice` and
+`LowPriorityIO`. Set an explicit `PATH` in `EnvironmentVariables`, and send
+`StandardOutPath` and `StandardErrorPath` to
+`~/.local/state/launchd/<label>.log` rather than `~/Library/Logs`. A singleton
+daemon can be kept awake with `caffeinate -s -w <pid>`. Record the rollback
+(`launchctl bootout gui/$UID/<label>` and remove the plist) next to the agent.
+Never install or enable a sample agent by default; labels are
+downstream-provided.
 [Homebrew manpage](https://docs.brew.sh/Manpage.html)
 
 ## Workstation state

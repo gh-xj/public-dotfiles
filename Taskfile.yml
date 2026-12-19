@@ -50,6 +50,10 @@ tasks:
           if [ -n "$brew_cmd" ]; then "$brew_cmd" bundle check --file "$brewfile" --no-upgrade || status=1; else echo "Homebrew is unavailable" >&2; status=1; fi
         done
         python3 scripts/provenance.py $provenance_args || status=1
+        if [ -n "$brew_cmd" ]; then
+          outdated="$("$brew_cmd" outdated --quiet 2>/dev/null | wc -l | tr -d ' ')"
+          echo "info: $outdated outdated Homebrew packages (operator-owned; see docs/dotfiles-operations.md)"
+        fi
         exit "$status"
 
   capture:
