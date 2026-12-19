@@ -27,3 +27,6 @@ __pycache__/
 # karabiner writes a dated backup on every config change — too noisy to track
 /.config/karabiner/automatic_backups/
 
+
+# Personal calendar exports must never be tracked.
+.config/raycast/scripts/*.ics
