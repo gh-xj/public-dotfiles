@@ -196,3 +196,19 @@ Ghostty's Reload Configuration action. Package or Nix module changes still need
 An improvement found on this Mac that every Mac would want goes to
 `~/public-dotfiles/.upstream/` as a proposal for the lead session, not as a
 local commit: see [upstream proposals](downstream-composition.md#upstream-proposals).
+
+## Linux hosts (x86_64, standalone Home Manager)
+
+`scripts/bootstrap.sh` detects the platform (Darwin/arm64, Darwin/x86_64,
+Linux/x86_64) and requires `zsh` only off Linux. The flake exposes
+`homeConfigurations.example-linux` (from `hosts/example-linux.nix`) and
+`checks.x86_64-linux.example-home`; `task check` evaluates it without a Linux
+builder and fails if a Darwin-only delivery (amethyst, karabiner, raycast, zed,
+ghostty) leaks into it. Darwin-only modules (`apfs-size`, `macos-settings`,
+`default-openers`, Ghostty, app config trees) are guarded by
+`pkgs.stdenv.isDarwin`; there is no nix-darwin and no Brewfile step on Linux.
+Machine-local data goes in an optional `~/.config/public-dotfiles/host.nix`,
+which bootstrap copies into the generated flake.
+
+Unverified without a Linux builder: the actual build, the SSH/OSC 52 clipboard
+path, and old-glibc hosts. Record such targets as unverified.

@@ -28,8 +28,15 @@ else
         markdown.src = communityGrammar "markdown" "0.5.4"
           "sha256:481ce2c1cce7b1130bc8455c186052bd0fa461f1ff488666994c6a3da7fca2ac";
       };
-    }).overrideAttrs (_: {
+    }).overrideAttrs (old: {
       version = "0.13.0";
+      # The nixpkgs wrapper removes share/applications/nvim.desktop, which
+      # Neovim 0.13 no longer installs on Linux; keep an empty placeholder so
+      # desktop integration finds the entry. Darwin output is unchanged.
+      postInstall = (old.postInstall or "") + pkgs.lib.optionalString pkgs.stdenv.isLinux ''
+        mkdir -p $out/share/applications
+        touch $out/share/applications/nvim.desktop
+      '';
       src = pkgs.fetchFromGitHub {
         owner = "neovim";
         repo = "neovim";
