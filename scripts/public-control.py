@@ -149,18 +149,37 @@ def settings_merge(home, repo, targets=MUTABLE):
     return result
 
 
+PROPOSAL_SLUG = r"\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+"
+PROPOSAL_TERMINAL = {"stale", "landed", "superseded", "private-owned"}
+
+
+def proposal_status(path):
+    """`Status:` of a proposal (default pending; case-insensitive, bold and trailing notes allowed)."""
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return "pending"
+    match = re.search(r"^[ \t]*\**Status:?\**[ \t]*:?[ \t]*\**[ \t]*([A-Za-z-]+)", text, re.M | re.I)
+    return match[1].lower() if match else "pending"
+
+
 def upstream_proposals(repo, overlay=None):
-    """Pending .upstream/ proposals, overlay `upstream-pending:` markers whose proposal is gone,
-    and markers that are not the documented `YYYY-MM-DD-topic` slug. This repo's own tests are
-    excluded: their fixtures are marker text, and an overlay kept as a branch of this repo
-    would otherwise report them as findings forever."""
-    pending = sorted(path.stem for path in (repo / ".upstream").glob("*.md"))
+    """Active .upstream/ proposals (pending, partially-landed), proposals with a malformed filename,
+    overlay `upstream-pending:` markers whose proposal is missing or terminal (a deferred proposal
+    keeps its marker valid), and markers that are not the documented `YYYY-MM-DD-topic` slug. This
+    repo's own tests and archived .work/ are excluded: their fixtures are marker text, and an overlay
+    kept as a branch of this repo would otherwise report them as findings forever."""
+    files = sorted((repo / ".upstream").glob("*.md"))
+    status = {path.stem: proposal_status(path) for path in files}
+    pending = [slug for slug, state in status.items()
+               if re.fullmatch(PROPOSAL_SLUG, slug) and state in {"pending", "partially-landed"}]
     found = run(["git", "-C", overlay, "grep", "-ohE", "upstream-pending: [A-Za-z0-9._-]+",
-                 "--", ":(exclude)scripts/test-*"]).stdout if overlay else ""
+                 "--", ":(exclude)scripts/test-*", ":(exclude).work"]).stdout if overlay else ""
     slugs = {line.split(": ", 1)[1] for line in found.splitlines()}
-    dated = {slug for slug in slugs if re.fullmatch(r"\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+", slug)}
-    return {"pending": pending, "stale_overlay_markers": sorted(dated - set(pending)),
-            "malformed_overlay_markers": sorted(slugs - dated)}
+    dated = {slug for slug in slugs if re.fullmatch(PROPOSAL_SLUG, slug)}
+    live = {slug for slug, state in status.items() if state not in PROPOSAL_TERMINAL}
+    return {"pending": pending, "malformed_proposals": [slug for slug in status if not re.fullmatch(PROPOSAL_SLUG, slug)],
+            "stale_overlay_markers": sorted(dated - live), "malformed_overlay_markers": sorted(slugs - dated)}
 
 
 def skill_description(path):

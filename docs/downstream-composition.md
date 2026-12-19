@@ -44,6 +44,7 @@ and write `~/public-dotfiles/.upstream/<slug>.md` (git-ignored; `<slug>` is
 ```markdown
 # <one-line change>
 Priority: P0 | P1 | P2
+Status: pending (optional; see below)
 Why: <problem seen and why every Mac benefits>
 Evidence: <commands run here and what they showed>
 Suggested change: <public files/options and the shape of the edit>
@@ -54,10 +55,26 @@ Overlay copy: <overlay file to delete once this lands, or `none`>
 P1 silently skips declared work or strands a feature's own recovery path, P2 is
 a correctness or ergonomics gap that has a workaround.
 
-`task doctor` lists `upstream_proposals.pending`. The owner pastes them into
+Style: compressed Markdown (headings, short bullets, tables, inline code; no prose
+paragraph over 3 lines, no repeated context, no verbatim logs - summarize the
+command and the observed result). Keep the same information: facts, commands,
+constants, invariants, paths, test cases, overlay copy; never drop detail just to
+shorten. No line or byte limit. Keep reference code or a diff together in one
+fenced block when the lead needs the implementation; never omit, split or
+truncate it. Minified code is allowed if runnable and logically identical; label
+it minified, and the reader reimplements it readably from the behavior. Use
+`Reference: <path>` only when the lead can already reach the file.
+
+`Status:` is optional (default `pending`; case-insensitive, bold and trailing
+notes allowed). Active: `pending`, `partially-landed`. Inactive: `stale`,
+`deferred`, `private-owned`, `landed`, `superseded`.
+
+`task doctor` lists the active proposals as `upstream_proposals.pending` and
+filenames that are not `YYYY-MM-DD-topic.md` as `malformed_proposals`. The owner pastes them into
 the lead session, which re-implements on current `main`. After pulling the
 change, delete the proposal and the overlay copy together; doctor reports any
-overlay marker left without its proposal as `stale_overlay_markers`, and one
+overlay marker left without its proposal, or whose proposal is `stale`, `landed`,
+`superseded` or `private-owned` (`deferred` stays valid), as `stale_overlay_markers`, and one
 that is not a dated slug as `malformed_overlay_markers`. Overlays
 pass `OVERLAY_DIR=<overlay repo>` to the public doctor to enable that check.
 

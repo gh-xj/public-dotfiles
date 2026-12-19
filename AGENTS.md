@@ -40,7 +40,9 @@ Working in a downstream overlay on another Mac, treat a change as generic when
 any Mac using this repo would want it and it carries no company, account, host,
 or private-path data. Make it in the overlay first, mark that copy
 `upstream-pending: <slug>`, and write a self-contained prompt to the git-ignored
-`.upstream/<slug>.md` here; never commit it to this repo from that machine. See
+`.upstream/<slug>.md` here; never commit it to this repo from that machine. Write
+it as compressed Markdown with the same information and no verbatim logs, and set
+an optional `Status:` (default `pending`; `partially-landed` is active). See
 `docs/downstream-composition.md`.
 
 ## Pointers

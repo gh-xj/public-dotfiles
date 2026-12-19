@@ -141,10 +141,16 @@ with tempfile.TemporaryDirectory(prefix="doctor-upstream-") as tmp:
     repo, overlay = Path(tmp) / "repo", Path(tmp) / "overlay"
     (repo / ".upstream").mkdir(parents=True)
     (repo / ".upstream/2026-10-08-kept.md").write_text("pending\n")
+    for name, body in {"2026-10-09-partial": "Status: **Partially-Landed** (item 2 left)\n", "2026-10-10-parked": "status: deferred\n",
+                       "2026-10-11-done": "Status: landed\n", "2026-10-12-old": "Status: superseded\n", "notes": "Status: pending\n"}.items():
+        (repo / ".upstream" / f"{name}.md").write_text(body)
     overlay.mkdir()
     (overlay / "host.nix").write_text("# upstream-pending: 2026-10-08-kept\n# upstream-pending: 2026-09-01-landed\n")
     (overlay / "ignored.nix").write_text("# upstream-pending: untracked-only\n")
-    (overlay / "legacy.nix").write_text("# upstream-pending: topic-without-a-date\n")
+    (overlay / "legacy.nix").write_text("# upstream-pending: topic-without-a-date\n# upstream-pending: 2026-10-09-partial\n"
+                                        "# upstream-pending: 2026-10-10-parked\n# upstream-pending: 2026-10-11-done\n")
+    (overlay / ".work").mkdir()
+    (overlay / ".work/archive.md").write_text("# upstream-pending: 2026-02-02-archived\n")
     (overlay / "scripts").mkdir()
     (overlay / "scripts/test-fixtures.py").write_text('"# upstream-pending: 2026-01-01-a-test-fixture"\n')
     sentinel = Path(tmp) / "sentinel"
@@ -154,12 +160,15 @@ with tempfile.TemporaryDirectory(prefix="doctor-upstream-") as tmp:
     with patch.dict(os.environ, {"GIT_DIR": str(sentinel / ".git"), "GIT_INDEX_FILE": str(sentinel / ".git/index")}):
         git_env = {key: value for key, value in os.environ.items() if key not in git_local_names}
         subprocess.run(["git", "init", "-q", str(overlay)], env=git_env, check=True)
-        subprocess.run(["git", "-C", str(overlay), "add", "host.nix", "legacy.nix", "scripts/test-fixtures.py"],
+        subprocess.run(["git", "-C", str(overlay), "add", "host.nix", "legacy.nix", "scripts/test-fixtures.py", ".work/archive.md"],
                        env=git_env, check=True)
     assert config.read_bytes() == before and not (sentinel / ".git/index").exists()
-    assert control.upstream_proposals(repo, overlay) == {"pending": ["2026-10-08-kept"], "stale_overlay_markers": ["2026-09-01-landed"],
+    active = ["2026-10-08-kept", "2026-10-09-partial"]
+    assert control.upstream_proposals(repo, overlay) == {"pending": active, "malformed_proposals": ["notes"],
+                                                        "stale_overlay_markers": ["2026-09-01-landed", "2026-10-11-done"],
                                                         "malformed_overlay_markers": ["topic-without-a-date"]}
-    assert control.upstream_proposals(repo) == {"pending": ["2026-10-08-kept"], "stale_overlay_markers": [], "malformed_overlay_markers": []}
+    assert control.upstream_proposals(repo) == {"pending": active, "malformed_proposals": ["notes"], "stale_overlay_markers": [],
+                                                "malformed_overlay_markers": []}
 print("doctor counts upstream proposals and flags overlay markers whose proposal is gone")
 
 with tempfile.TemporaryDirectory(prefix="doctor-skills-") as tmp:
