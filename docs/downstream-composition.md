@@ -155,7 +155,6 @@ the downstream lock and `nix eval` load-bearing `xj.publicDotfiles` options,
 since an upstream default flip does not conflict. Keep a bridge commit until
 `origin/main` contains the change, and let one session own the overlay branch.
 
-<<<<<<< HEAD
 ## Move an overlay branch offline
 
 Run `git bundle create FILE BRANCH main` so the bundle carries the base the
@@ -185,7 +184,6 @@ patch and its tests together once upstream contains the behavior.
 +GREETING = "hello, overlay"
 ```
 
-=======
 ## Linux hosts and remote-host mode
 
 Keep one shared base Home Manager module (packages, shell, editor, agent
@@ -217,7 +215,6 @@ parameters):
 4. Check the remote source revision, Home Manager generation and daemon state;
    the digest ignores machine-local and gitignored outputs.
 
->>>>>>> f85f0d1 (Add Linux nvim.desktop placeholder and document Linux hosts and remote-host mode)
 ## Migration checklist
 
 1. Move the local host into the private flake; import the public module rather
