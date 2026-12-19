@@ -4,6 +4,7 @@ import copy
 import tempfile
 import json
 import os
+import base64
 import plistlib
 import subprocess
 from pathlib import Path
@@ -19,6 +20,36 @@ RESTARTS = {
     "com.apple.dock": ("Dock",), "com.apple.finder": ("Finder",),
     "com.apple.symbolichotkeys": ("SystemUIServer",),
 }
+
+
+# Apps that rewrite their own defaults on exit: leave their domain alone while they run.
+RUNNING_GUARD = {"com.prakashjoshipax.VoiceInk": "VoiceInk"}
+
+
+def app_running(domain):
+    name = RUNNING_GUARD.get(domain)
+    return bool(name) and subprocess.run(("/usr/bin/pgrep", "-x", name), capture_output=True).returncode == 0
+
+
+def encode_data(value):
+    """Binary plist data is stored in JSON as {"$data": "<base64>"}."""
+    if isinstance(value, bytes):
+        return {"$data": base64.b64encode(value).decode()}
+    if isinstance(value, list):
+        return [encode_data(item) for item in value]
+    if isinstance(value, dict):
+        return {key: encode_data(item) for key, item in value.items()}
+    return value
+
+
+def decode_data(value):
+    if isinstance(value, dict) and set(value) == {"$data"}:
+        return base64.b64decode(value["$data"])
+    if isinstance(value, list):
+        return [decode_data(item) for item in value]
+    if isinstance(value, dict):
+        return {key: decode_data(item) for key, item in value.items()}
+    return value
 
 
 def run(*args, check=True):
@@ -110,13 +141,13 @@ def expand_dock(key, value, live=()):
 def normalized(key, value):
     if key in ("persistent-apps", "persistent-others"):
         return normalize_dock(key, value)
-    return value
+    return encode_data(value)
 
 
 def desired_value(key, value):
     if key in ("persistent-apps", "persistent-others"):
         return expand_dock(key, value)
-    return expand(value)
+    return decode_data(expand(value))
 
 
 def write_value(domain, key, value):
@@ -127,6 +158,9 @@ def write_value(domain, key, value):
 def differences(data):
     drift = []
     for domain, declared in data["domains"].items():
+        if app_running(domain):
+            print(f"skip {domain}: {RUNNING_GUARD[domain]} is running; quit it and rerun")
+            continue
         live = domain_values(domain)
         for key, expected in declared.items():
             if key == "AppleSymbolicHotKeys":

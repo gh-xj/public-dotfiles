@@ -411,6 +411,18 @@
     "com.paulsolt.SuperEasyTimerMac": {
       "keepTimerOnTop": true
     },
+    "com.prakashjoshipax.VoiceInk": {
+      "Shortcut_mode_106656BF-77DE-4F8F-9D40-824A7DFC4CF3": {
+        "$data": "eyJraW5kIjoibW9kaWZpZXJPbmx5Iiwia2V5Q29kZSI6NTQsIm1vZGlmaWVyRmxhZ3NSYXdWYWx1ZSI6MTA0ODU3Nn0="
+      },
+      "Shortcut_mode_892A5705-0983-4C10-8D62-4737B6ECAA62_cleared": true,
+      "Shortcut_primaryRecording_cleared": true,
+      "activeConfigurationId": "106656BF-77DE-4F8F-9D40-824A7DFC4CF3",
+      "modeConfigurationsV2": {
+        "$data": "W3sib3V0cHV0TW9kZSI6InBhc3RlIiwiaXNUZXh0Rm9ybWF0dGluZ0VuYWJsZWQiOnRydWUsImlzRGVmYXVsdCI6ZmFsc2UsInNlbGVjdGVkVHJhbnNjcmlwdGlvbk1vZGVsTmFtZSI6ImNvaGVyZS10cmFuc2NyaWJlLTIuMCIsImlzRW5hYmxlZCI6dHJ1ZSwiaWQiOiIxMDY2NTZCRi03N0RFLTRGOEYtOUQ0MC04MjRBN0RGQzRDRjMiLCJpc1JlYWx0aW1lVHJhbnNjcmlwdGlvbkVuYWJsZWQiOmZhbHNlLCJuYW1lIjoicmlnaHQgY29tbWFuZCIsInNlbGVjdGVkTGFuZ3VhZ2UiOiJ6aCIsImF1dG9TZW5kS2V5Ijoibm9uZSIsImlzQUlFbmhhbmNlbWVudEVuYWJsZWQiOmZhbHNlLCJpY29uIjp7InZhbHVlIjoicmVjZWlwdC5maWxsIiwia2luZCI6InN5bWJvbCJ9LCJ6b29tVGV4dFBvbGlzaGluZ0VuYWJsZWQiOmZhbHNlfSx7Im91dHB1dE1vZGUiOiJwYXN0ZSIsImlzVGV4dEZvcm1hdHRpbmdFbmFibGVkIjp0cnVlLCJpc0RlZmF1bHQiOmZhbHNlLCJzZWxlY3RlZFRyYW5zY3JpcHRpb25Nb2RlbE5hbWUiOiJzZW5zZXZvaWNlLXNtYWxsIiwiaXNFbmFibGVkIjp0cnVlLCJpZCI6IjNCOEMyRDRFLTVGNjAtNEE3MS04QjkyLUMzRDRFNUY2MDcxOCIsImlzUmVhbHRpbWVUcmFuc2NyaXB0aW9uRW5hYmxlZCI6ZmFsc2UsIm5hbWUiOiLkuK3mlofnn63lj6UiLCJzZWxlY3RlZExhbmd1YWdlIjoiYXV0byIsImF1dG9TZW5kS2V5Ijoibm9uZSIsImlzQUlFbmhhbmNlbWVudEVuYWJsZWQiOmZhbHNlLCJpY29uIjp7InZhbHVlIjoiY2hhcmFjdGVyLmJ1YmJsZS5maWxsIiwia2luZCI6InN5bWJvbCJ9LCJ6b29tVGV4dFBvbGlzaGluZ0VuYWJsZWQiOmZhbHNlfV0="
+      },
+      "primaryRecordingShortcut": "custom"
+    },
     "com.raycast.macos": {
       "commandsPreferencesExpandedItemIds": [
         "builtin_package_scriptCommands",
