@@ -45,6 +45,7 @@ python3 scripts/test-apfs-size.py
 python3 scripts/test-workstation-pressure.py
 python3 scripts/test-restic-freshness.py
 python3 scripts/test-health-snapshot.py
+python3 scripts/test-ssh-identity.py >/dev/null
 python3 scripts/test-lane.py
 python3 scripts/test-macos-settings.py
 python3 scripts/test-karabiner.py

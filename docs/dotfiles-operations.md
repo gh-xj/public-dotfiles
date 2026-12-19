@@ -192,6 +192,33 @@ the last recorded state, `verify` validates the JSON config
 allowlisted environment, records state atomically under `~/.local/state`, and
 redacts stderr unless `--show-stderr`. Use `--json` for typed problems.
 
+## Per-service SSH identity and remote attach
+
+`scripts/ssh-identity.py add SERVICE HOST [--user U] [--hostname H] [--dry-run]`
+creates one ed25519 key (`~/.ssh/id_ed25519_SERVICE_HOST`, no passphrase captured,
+key material never printed) and appends a managed block to `~/.ssh/config`:
+
+```
+# BEGIN public-dotfiles ssh-identity SERVICE-HOST
+Host SERVICE-HOST
+  HostName HOST
+  IdentityFile ~/.ssh/id_ed25519_SERVICE_HOST
+  IdentitiesOnly yes
+  AddKeysToAgent yes
+# END public-dotfiles ssh-identity SERVICE-HOST
+```
+
+An existing key pair is reused, never overwritten (a private key without `.pub` is
+refused). A managed block that differs from the desired one, or an unmanaged
+`Host SERVICE-HOST` entry, is refused with exit 2; rerunning with identical
+arguments is a no-op. `remove SERVICE HOST` deletes only that managed block and
+keeps the key unless `--delete-key`. Tests use a temporary `HOME` only.
+
+`scripts/remote-attach.py [--check "CMD ARGS"] [--timeout SEC] -- ATTACH...` is the
+interactive-only attach contract: refuse without a TTY, run the credential check
+(ticket or agent, exit 0 = valid) under the timeout, then `exec` the attach command.
+Only the check is time-limited; the attach session is not wrapped.
+
 ## Check what actually runs
 
 The active provider order is the Claude cursor-shape wrapper
