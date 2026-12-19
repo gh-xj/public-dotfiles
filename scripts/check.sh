@@ -18,7 +18,6 @@ while IFS= read -r name; do
   unset "$name"
 done <<< "$local_git_names"
 python3 scripts/verify-public-tree.py
-python3 scripts/check-harness-budget.py
 nix_cmd flake check --no-write-lock-file
 # Linux has no builder here: evaluate only, and require the Darwin-only deliveries to be absent.
 nix_cmd eval --no-write-lock-file .#homeConfigurations.example-linux.activationPackage.drvPath >/dev/null

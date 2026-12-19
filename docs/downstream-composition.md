@@ -124,8 +124,8 @@ git log --format='%h %s %(trailers:key=Upstream-Migration,valueonly,separator=%x
 ```
 
 Those commits are offered to the lead as patches, not re-described as prompts:
-they already carry the evidence, the regression assertions and the budget entry
-that a prompt would ask the lead to reconstruct.
+they already carry the evidence and the regression assertions that a prompt
+would ask the lead to reconstruct.
 
 ## Review an overlay update in a separate worktree
 

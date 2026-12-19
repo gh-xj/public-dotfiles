@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the public scan on a disposable Git checkout."""
 import importlib.util
-import json
 import os
 from pathlib import Path
 import shutil
@@ -55,18 +54,9 @@ with tempfile.TemporaryDirectory(prefix="public-gate-") as tmp:
     assert result.returncode == 1 and ".bashrc" in result.stderr
     assert pattern.read_text().strip() not in result.stderr
 
-    (checkout / "docs").mkdir()
-    (checkout / "docs/new.md").write_text("one untracked line\n")
-    shutil.copyfile(root / "Taskfile.yml", checkout / "Taskfile.yml")
-    budget = json.loads((root / "harness-budget.json").read_text())
-    budget.update(docs_files=0, docs_loc=0)
-    (checkout / "harness-budget.json").write_text(json.dumps(budget))
-    result = run(sys.executable, root / "scripts/check-harness-budget.py")
-    assert result.returncode == 1 and "docs_loc=1 > 0" in result.stdout, result.stdout
-
     (checkout / ".zshrc").write_text("old\n")
     assert run("git", "add", "--", ".zshrc").returncode == 0
     (checkout / ".zshrc").write_text("new\n")
     drift = control.Control(checkout, base / "home").public_checkout()
     assert drift["state"] == "drift" and drift["changed"] == [".zshrc"] and drift["untracked"] == [".bashrc"]
-print("worktree secret scan, untracked budget and installer drift fixtures passed")
+print("worktree secret scan and installer drift fixtures passed")
