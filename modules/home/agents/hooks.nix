@@ -22,6 +22,7 @@ in
       ".local/bin/agent-session".source = "${session}/bin/agent-session";
       # Out-of-store: edits to scripts/agent-guard.py apply without a switch.
       ".local/bin/agent-guard" = mkRepoFile "scripts/agent-guard.py";
+      ".local/bin/agent-sendmessage-guard" = mkRepoFile "scripts/agent-sendmessage-guard.py";
       ".local/bin/agent-job" = mkRepoFile "scripts/agent-job.py";
       ".local/bin/agent-handoff" = mkRepoFile "scripts/agent-handoff.py";
       # Not ~/.local/bin: that path belongs to Claude's installer-managed binary.

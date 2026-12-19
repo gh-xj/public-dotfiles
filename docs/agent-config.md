@@ -116,6 +116,33 @@ edit to see the descriptions the installed release actually loads.
 - An idle Claude pane can show an auto-generated prompt suggestion. Confirm
   it came from the user before treating captured text as an instruction.
 
+## Codex usage report
+
+`python3 scripts/codex-usage-report.py [--sessions PATH] [--since 7d|24h|DATE]
+[--top N] [--format table|json]` aggregates `~/.codex/sessions/**/*.jsonl` per
+session, day, project (`cwd`) and tool. It reads only `session_meta`,
+`turn_context`, tool names from `response_item`, `task_complete` and
+`token_count`; message text and tool arguments never reach the output. Tokens
+(input, cached, output, reasoning, total) are the sum of `last_token_usage`
+deltas, never of cumulative totals, so repeated updates are not double-counted.
+Malformed lines and missing fields are skipped. Session ids and `cwd` paths are
+printed, so review `--format json` before sharing it.
+
+## SendMessage guard
+
+Claude-only and opt-in. `scripts/agent-sendmessage-guard.py` is installed as
+`agent-sendmessage-guard` and wired in `config/claude/settings.json`: a
+`PreToolUse` hook (matcher `SendMessage`) refuses with exit 2 a repeat of the
+last message to the same recipient within 6 hours (whitespace and clock times
+normalized) and pure acknowledgements. Messages mentioning failure, approval,
+urgency or the owner always pass. A message starting `FYI:` is queued in
+`$XDG_STATE_HOME/agent-sendmessage/` and delivered as `additionalContext` by the
+`UserPromptSubmit` `drain` hook on the receiver's next prompt (12000 characters
+per turn, then rotated to `.read.jsonl`), only when that receiver has run
+`drain`. Optional `$XDG_CONFIG_HOME/agent-sendmessage/config.json` sets
+`ttl_hours`, `ack_patterns`, `exempt_patterns` and a `receivers` alias map.
+Errors and malformed input fail open; `AGENT_SENDMESSAGE_DEDUP=off` disables it.
+
 ## What stays private
 
 Keep these in `private-config` or as live runtime state:

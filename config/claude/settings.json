@@ -45,6 +45,10 @@
           {
             "type": "command",
             "command": "agent-guard prompt"
+          },
+          {
+            "type": "command",
+            "command": "agent-sendmessage-guard drain"
           }
         ]
       }
@@ -79,6 +83,15 @@
           {
             "type": "command",
             "command": "agent-guard pre-tool"
+          }
+        ]
+      },
+      {
+        "matcher": "SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agent-sendmessage-guard pre-tool"
           }
         ]
       }
