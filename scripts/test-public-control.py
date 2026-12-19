@@ -116,6 +116,27 @@ with tempfile.TemporaryDirectory(prefix="doctor-settings-merge-") as tmp:
 print("doctor reports pending settings merges by key name only")
 
 
+sys.path.insert(0, str(root / "scripts"))
+import settings_health
+
+with tempfile.TemporaryDirectory(prefix="doctor-settings-undeclared-") as tmp:
+    home = Path(tmp)
+    (home / ".claude").mkdir()
+    marker = "sensitive-fixture-snippet-do-not-print"
+    (home / ".claude/settings.json").write_text(json.dumps({
+        "extra": 1, "permissions": {"allow": ["Bash(extra *)"]},
+        "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "$HOME/.claude/hooks/gone.sh"},
+                                            {"type": "command", "command": "sh -c 'echo " + marker + "'"},
+                                            {"type": "command", "command": "no-such-program-xyz arg"}]}]}}))
+    claude = settings_health.settings_undeclared(home, root)[".claude/settings.json"]
+    assert claude["undeclared_keys"] == ["extra"] and claude["undeclared_permissions"] == {"allow": 1}
+    assert claude["undeclared_hooks"] == {"PreToolUse": 3}
+    assert claude["missing_hook_commands"] == ["PreToolUse: no-such-program-xyz", "PreToolUse: ~/.claude/hooks/gone.sh"]
+    assert marker not in json.dumps(claude)
+    assert settings_health.settings_undeclared(home, root, targets=()) == {}
+print("doctor reports live-only settings and unrunnable hook commands without printing command text")
+
+
 with tempfile.TemporaryDirectory(prefix="doctor-upstream-") as tmp:
     repo, overlay = Path(tmp) / "repo", Path(tmp) / "overlay"
     (repo / ".upstream").mkdir(parents=True)
