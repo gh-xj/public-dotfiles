@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""claude-shape: wrap decision, input scanning, escape tracking, binary resolution and mode parsing."""
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+SPEC = importlib.util.spec_from_file_location("claude_shape", Path(__file__).with_name("claude-shape.py"))
+shape = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(shape)
+
+REX = {"REX_BLOCK": "b1"}
+
+
+class ShouldWrap(unittest.TestCase):
+    def test_interactive_in_rex_wraps(self):
+        self.assertTrue(shape.should_wrap([], REX, True))
+        self.assertTrue(shape.should_wrap(["--model", "x"], REX, True))
+
+    def test_passthrough(self):
+        self.assertFalse(shape.should_wrap([], REX, False))
+        self.assertFalse(shape.should_wrap([], {}, True))
+        self.assertFalse(shape.should_wrap([], dict(REX, CLAUDE_CURSOR_SHAPE="0"), True))
+        for args in (["-p", "hi"], ["--print"], ["--version"], ["--help"], ["--bg"], ["mcp", "list"], ["update"]):
+            self.assertFalse(shape.should_wrap(args, REX, True), args)
+
+    def test_prompt_text_is_not_a_subcommand(self):
+        self.assertTrue(shape.should_wrap(["--resume", "mcp"], REX, True))
+
+
+class ScanInput(unittest.TestCase):
+    def test_kitty_keys(self):
+        self.assertEqual(shape.scan_input(b"\x1b[27u"), (True, False))
+        self.assertEqual(shape.scan_input(b"\x1b[27;1u"), (True, False))
+        self.assertEqual(shape.scan_input(b"\x1b[99;5u"), (False, True))
+        self.assertEqual(shape.scan_input(b"\x1b[91;5u"), (True, False))  # Ctrl+[
+
+    def test_plain_keys(self):
+        self.assertEqual(shape.scan_input(b"\x03"), (False, True))
+        self.assertEqual(shape.scan_input(b"hello"), (False, False))
+
+    def test_arrows_are_not_escape(self):
+        self.assertEqual(shape.scan_input(b"\x1b[A\x1b[B\x1b[1;5C"), (False, False))
+        self.assertEqual(shape.scan_input(b"\x1bOA"), (False, False))
+
+    def test_lone_and_alt_escape(self):
+        self.assertEqual(shape.scan_input(b"\x1b"), (True, False))
+        self.assertEqual(shape.scan_input(b"ab\x1b"), (True, False))
+        self.assertEqual(shape.scan_input(b"\x1bx"), (True, False))
+
+    def test_split_sequence_is_not_escape(self):
+        self.assertEqual(shape.scan_input(b"\x1b[27"), (False, False))
+        self.assertEqual(shape.scan_input(b"\x1b[1;"), (False, False))
+
+    def test_string_sequences_are_skipped(self):
+        self.assertEqual(shape.scan_input(b"\x1b]11;rgb:00/00/00\x07"), (False, False))
+        self.assertEqual(shape.scan_input(b"\x1b]11;x\x1b\\"), (False, False))
+
+
+class OutputState(unittest.TestCase):
+    def test_tracks_open_sequences(self):
+        state = shape.OutputState()
+        self.assertTrue(state.feed(b"plain"))
+        self.assertFalse(state.feed(b"\x1b[3"))
+        self.assertTrue(state.feed(b"1m"))
+        self.assertFalse(state.feed(b"\x1b]0;title"))
+        self.assertTrue(state.feed(b"\x07"))
+        self.assertFalse(state.feed(b"\x1b]0;t\x1b"))
+        self.assertTrue(state.feed(b"\\"))
+
+
+class RealBinary(unittest.TestCase):
+    def test_skips_self_and_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp, "real")
+            real.write_text("#!/bin/sh\n")
+            real.chmod(0o755)
+            link = Path(tmp, "self")
+            link.symlink_to(os.path.realpath(shape.__file__))
+            with mock.patch.dict(os.environ, {"CLAUDE_CURSOR_SHAPE_REAL_BIN": str(link)}):
+                self.assertNotEqual(shape.real_binary(), os.path.realpath(shape.__file__))
+            with mock.patch.dict(os.environ, {"CLAUDE_CURSOR_SHAPE_REAL_BIN": str(real)}):
+                self.assertEqual(shape.real_binary(), os.path.realpath(real))
+
+
+class ParseMode(unittest.TestCase):
+    def test_last_line_decides(self):
+        self.assertEqual(shape.parse_mode("hi\n  -- INSERT --  \n\n"), "insert")
+        self.assertEqual(shape.parse_mode("x\n-- NORMAL --\n"), "normal")
+        self.assertEqual(shape.parse_mode("  ▸▸ accept edits on (shift+tab to cycle)\n"), "normal")
+        self.assertEqual(shape.parse_mode("? for shortcuts\n"), "normal")
+
+    def test_unknown_keeps_current(self):
+        self.assertIsNone(shape.parse_mode("-- INSERT -- in transcript\nplain text\n"))
+        self.assertIsNone(shape.parse_mode("Do you want to proceed? (y/n)\n"))
+        self.assertIsNone(shape.parse_mode("ctrl+c again to exit\n"))
+        self.assertIsNone(shape.parse_mode(""))
+
+    def test_query_uses_stubbed_rex(self):
+        done = subprocess.CompletedProcess([], 0, "-- NORMAL --\n", "")
+        with mock.patch.object(shape.subprocess, "run", return_value=done):
+            self.assertEqual(shape.query_mode("rex", "b1"), "normal")
+        failed = subprocess.CompletedProcess([], 1, "", "boom")
+        with mock.patch.object(shape.subprocess, "run", return_value=failed):
+            self.assertIsNone(shape.query_mode("rex", "b1"))
+        with mock.patch.object(shape.subprocess, "run", side_effect=OSError):
+            self.assertIsNone(shape.query_mode("rex", "b1"))
+
+
+class ShapeState(unittest.TestCase):
+    def test_injection_follows_mode(self):
+        state = shape.Shape()
+        self.assertEqual(state.pending, shape.BAR)
+        state.pending = None
+        state.set("insert", "same")
+        self.assertIsNone(state.pending)
+        state.set("normal", "t")
+        self.assertEqual(state.pending, shape.BLOCK)
+
+
+if __name__ == "__main__":
+    unittest.main()

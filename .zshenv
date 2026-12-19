@@ -3,7 +3,7 @@ export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 export MISE_TRUSTED_CONFIG_PATHS="${MISE_TRUSTED_CONFIG_PATHS:-$XDG_CONFIG_HOME/mise/config.toml}"
-export PATH="$HOME/.local/bin:$XDG_DATA_HOME/mise/shims:$XDG_STATE_HOME/nix/profiles/home-manager/home-path/bin:/nix/var/nix/profiles/default/bin:/opt/homebrew/bin:$HOME/.orbstack/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="$XDG_DATA_HOME/claude-shape:$HOME/.local/bin:$XDG_DATA_HOME/mise/shims:$XDG_STATE_HOME/nix/profiles/home-manager/home-path/bin:/nix/var/nix/profiles/default/bin:/opt/homebrew/bin:$HOME/.orbstack/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 typeset -gU path
 
 # Tool commands run through zsh -c. Keep interactive shells and script files

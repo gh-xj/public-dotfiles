@@ -33,6 +33,8 @@ python3 scripts/readonly-command-guard.py --self-test >/dev/null
 python3 scripts/heartbeat-monitor.py --self-test >/dev/null
 python3 scripts/test-agent-status.py
 python3 scripts/test-agent-handoff.py
+python3 scripts/test-claude-shape.py
+python3 scripts/test-shell-startup-probe.py
 python3 scripts/test-apfs-size.py
 python3 scripts/test-workstation-pressure.py
 python3 scripts/test-lane.py

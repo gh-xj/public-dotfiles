@@ -171,7 +171,8 @@ before assuming a Git remote or restic snapshot contains every branch.
 
 ## Check what actually runs
 
-The active provider order is user-local tools, mise shims, the standalone Home
+The active provider order is the Claude cursor-shape wrapper
+(`~/.local/share/claude-shape/claude`, see `docs/cjk-input.md`), user-local tools, mise shims, the standalone Home
 Manager profile, Determinate Nix, Homebrew, then macOS. Login and non-login zsh
 use the same PATH; language runtimes do not leak in from ecosystem-specific
 global bin directories.
@@ -221,3 +222,36 @@ to bootstrap another profile.
 
 `task check` is the only verification surface. Plan and doctor are read-only;
 they answer generation-change and live-drift questions respectively.
+
+## Shell startup profiler
+
+`scripts/shell-startup-probe.py` is a manual, stdlib-only profiler; nothing
+schedules it. `capture -n 5` starts zsh as a login interactive shell with a
+temporary HOME, ZDOTDIR and XDG_* directories. Probe files timestamp `.zshenv`,
+`.zprofile` and `.zshrc` (sourced from `--source`, default `$ZDOTDIR` or the
+home directory) and the first prompt, giving four segments: `env`, `profile`,
+`rc` and `prompt` (end of rc to first prompt). `--keep-home` gives the shell the
+real HOME for configuration that needs it. Run it from a terminal, for example
+`python3 scripts/shell-startup-probe.py capture`.
+
+Samples append to `$XDG_STATE_HOME/shell-startup-probe/samples.jsonl` (override
+the directory with `SHELL_STARTUP_PROBE_STATE`), capped at 720 records and
+replaced atomically under a lock. A record holds `time`, `load_before`,
+`load_after`, `segments` (ms per segment, null when a marker is missing),
+`total_ms` and `complete`; environment values are never stored. `summary`
+prints median, min and max per segment.
+
+`baseline save` stores the medians of the latest samples in `baseline.json`;
+`baseline check` and `capture` then classify a run, first match wins:
+
+| Verdict | Meaning |
+| --- | --- |
+| `incomplete` | a marker is missing or the shell timed out |
+| `load-confounded` | 1-minute load above `--max-load` (default 4) before or after |
+| `baseline-unset` | no baseline saved yet |
+| `regression` | median total exceeds the baseline by more than `--threshold` percent (default 25) |
+| `within-baseline` | otherwise |
+
+Baselines are machine-specific. Re-capture one after an intentional config
+change. `scripts/test-shell-startup-probe.py` exercises every verdict on a
+synthetic fixture.
