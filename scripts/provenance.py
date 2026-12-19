@@ -8,6 +8,7 @@ import plistlib
 import re
 import shutil
 import subprocess
+import tempfile
 from typing import NamedTuple
 
 SYSTEM_DIRS = {"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
@@ -232,6 +233,26 @@ def installed_apps(brew, mas, setapp_dir):
     return installed, errors
 
 
+def dependency_leftovers(brew, brewfiles):
+    """Informational: formulae installed only as dependencies that nothing declared needs now.
+
+    Read-only: `brew bundle cleanup` without --force only lists. audit_apps compares
+    requested installs (`brew leaves --installed-on-request`) with the ledger; this
+    walks the dependency graph of the merged ledger, so it also sees orphaned deps.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        merged = Path(tmp) / "Brewfile"
+        merged.write_text("\n".join(file.read_text() for file in brewfiles) + "\n")
+        result = subprocess.run([brew, "bundle", "cleanup", f"--file={merged}"], capture_output=True, text=True, timeout=120)
+    names, listing = [], False
+    for line in result.stdout.splitlines():
+        if line.startswith("Would uninstall"):
+            listing = line.startswith("Would uninstall formulae")
+        elif listing and line.strip():
+            names.append(line.strip())
+    return names, None if names or result.returncode in (0, 1) else "brew bundle cleanup failed"
+
+
 def duplicate_apps(app_dirs):
     """Group apps installed twice, e.g. a cask and a Setapp build of the same app."""
     seen = {}
@@ -372,6 +393,12 @@ def main():
     if app_issues:
         print('fix: declare each app once with a reason (Setapp: `# setapp "Name"`) or uninstall it without --zap')
     print(f"app ledger: {sum(map(len, ledger.values()))} declared, {len(app_issues)} issue(s)")
+    if brew:
+        leftovers, error = dependency_leftovers(brew, args.brewfiles)
+        print(f"informational: dependency-level check failed: {error}" if error else
+              f"informational: {len(leftovers)} installed formula(e) not reachable from the declared Brewfiles"
+              + (": " + ", ".join(leftovers) if leftovers else "")
+              + " (read-only; not counted as issues; audit_apps above only compares requested installs)")
     raise SystemExit(bool(issues or app_issues))
 
 

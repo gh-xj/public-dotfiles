@@ -127,4 +127,11 @@ with tempfile.TemporaryDirectory(prefix="provenance-") as tmp:
     assert provenance.duplicate_apps([apps, setapp_apps, base / "missing"]) == sorted([
         tuple(sorted((str(apps / "Timing.app"), str(setapp_apps / "Timing.app")))),
         tuple(sorted((str(apps / "Yoink Helper.app"), str(setapp_apps / "Yoink.app"))))])
+    fake = base / "brew-cleanup"
+    fake.write_text('#!/bin/sh\ncase "$*" in *--force*|*--zap*) exit 9;; esac\n'
+                    'grep -q duti "${3#--file=}" || exit 8\n'
+                    'printf "Would uninstall formulae:\\nlibmtp\\nopenssl@3\\nWould uninstall casks:\\nzed\\n'
+                    'Run `brew bundle cleanup --force` to make these changes.\\n"\n')
+    fake.chmod(0o755)
+    assert provenance.dependency_leftovers(str(fake), [brewfile, overlay]) == (["libmtp", "openssl@3"], None)
 print("managed command and app provenance fixtures passed")

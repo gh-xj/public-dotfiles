@@ -389,6 +389,15 @@ main --apply
     escaped = subprocess.run(["/bin/bash", "-c", source + '\nnix_string "$1"', "fixture", "${builtins.toString 42}"],
                              capture_output=True, text=True, check=True)
     assert escaped.stdout == '"\\${builtins.toString 42}"', repr(escaped.stdout)
+    repo = fixture / "pull-policy"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "pull.rebase", "true"], check=True)
+    for mode, expected in (("plan", "true"), ("apply", "false")):
+        subprocess.run(["/bin/bash", "-c", source + f'\nrepo_root="$1"; mode={mode}; set_pull_policy', "fixture", str(repo)], check=True)
+        got = subprocess.run(["git", "-C", str(repo), "config", "--local", "pull.rebase"], capture_output=True, text=True).stdout.strip()
+        assert got == expected, (mode, got)
+    assert subprocess.run(["git", "-C", str(repo), "config", "--local", "pull.ff"], capture_output=True, text=True).stdout.strip() == "only"
 print("bootstrap generation fails closed and quotes literal Nix interpolation")
 
 

@@ -185,6 +185,13 @@ rollback_home_manager() {
   "$(readlink -f "$profile")/activate"
 }
 
+# A plain pull must never rebase or merge in place under a live-linked checkout.
+set_pull_policy() {
+  [ "$mode" = apply ] || return 0
+  git -C "$repo_root" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  git -C "$repo_root" config pull.rebase false && git -C "$repo_root" config pull.ff only
+}
+
 apply_home_manager() {
   local flake_dir="$1"
   [ "$mode" = apply ] || return 0
@@ -223,6 +230,7 @@ main() {
     return 0
   fi
 
+  set_pull_policy || die "cannot set repo-local pull policy"
   apply_home_manager "$flake_dir"
   if [ "$host_platform" = x86_64-linux ]; then
     info "Home Manager apply complete"
