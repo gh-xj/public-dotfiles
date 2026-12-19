@@ -305,3 +305,16 @@ prints median, min and max per segment.
 Baselines are machine-specific. Re-capture one after an intentional config
 change. `scripts/test-shell-startup-probe.py` exercises every verdict on a
 synthetic fixture.
+
+## Home audit and evidence snippets
+
+- `scripts/verify-home-drift.sh` (run by `task doctor`) recurses below directory
+  links: a broken nested link fails; files that exist live but are neither
+  tracked nor ignored are listed as `untracked in owned directory`.
+- `scripts/render-snippet.py` renders a titled monospace snippet to PNG with line
+  highlights, wrapping and CJK fallback. It needs Pillow
+  (`uv run --with pillow scripts/render-snippet.py in.txt out.png --highlight 2,4-5`).
+- `brew uninstall` revokes that formula's trust entry, so a later reinstall
+  refusal is not evidence of broken trust.
+- `.upstream/` drafts live only on the machine that wrote them; hand them over
+  by a channel both machines can read.

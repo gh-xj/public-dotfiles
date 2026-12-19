@@ -44,13 +44,38 @@ for relative in sorted(leaves):
     except OSError:
         unavailable.append((relative, "live"))
 
+# Recurse below directory links: a healthy top link can hide a broken nested
+# link, or files that exist live but are neither tracked nor ignored.
+import subprocess
+nested_broken, unowned = [], []
+for relative in sorted(leaves):
+    live = os.path.join(home, relative)
+    if not (os.path.islink(live) and os.path.isdir(live)):
+        continue
+    target = os.path.realpath(live)
+    for root, dirs, files in os.walk(target):
+        for name in dirs + files:
+            path = os.path.join(root, name)
+            if os.path.islink(path) and not os.path.exists(path):
+                nested_broken.append(os.path.join(relative, os.path.relpath(path, target)))
+    if target.startswith("/nix/store"):
+        continue
+    listed = subprocess.run(["git", "-C", target, "ls-files", "-z", "--others", "--exclude-standard"],
+                            capture_output=True, text=True)
+    if listed.returncode == 0:
+        unowned.extend(os.path.join(relative, n) for n in listed.stdout.split("\0") if n)
+
+for relative in nested_broken:
+    print(f"broken nested link: {relative}", file=sys.stderr)
+for relative in unowned:
+    print(f"untracked in owned directory (not ignored): {relative}", file=sys.stderr)
 for relative in missing:
     print(f"missing: {relative}", file=sys.stderr)
 for relative in drifted:
     print(f"drifted: {relative}", file=sys.stderr)
 for relative, side in unavailable:
     print(f"unavailable {side} target: {relative}", file=sys.stderr)
-if missing or drifted or unavailable:
+if missing or drifted or unavailable or nested_broken:
     print(f"home drift: {matched}/{len(leaves)} match, {len(missing)} missing, "
           f"{len(drifted)} drifted, {len(unavailable)} unavailable", file=sys.stderr)
     raise SystemExit(1)
