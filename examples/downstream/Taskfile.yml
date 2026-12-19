@@ -1,0 +1,35 @@
+version: "3"
+
+# Owner tasks wrapping the public ones. Paths are synthetic; adjust to your layout.
+includes:
+  public:
+    taskfile: ../public-dotfiles/Taskfile.yml
+    dir: ../public-dotfiles
+    vars:
+      EXTRA_BREWFILE: "{{.ROOT_DIR}}/Brewfile.owner"
+      OVERLAY_DIR: "{{.ROOT_DIR}}"
+
+tasks:
+  check:
+    desc: Public gate plus owner checks
+    cmds:
+      - task: public:check
+      - ./scripts/check-owner.sh
+
+  plan:
+    cmds:
+      - task: public:plan
+
+  apply:
+    cmds:
+      - task: public:apply
+
+  doctor:
+    desc: Public doctor plus owner-specific read-only checks
+    cmds:
+      - task: public:doctor
+      - ./scripts/doctor-owner.sh
+
+  rollback:
+    cmds:
+      - task: public:rollback

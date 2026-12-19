@@ -34,4 +34,8 @@ checked before link collision handling.
 
 With live repo links the working-tree branch and HEAD are the live config
 source. Check out the target branch before `home-manager switch`, and do the
-same when migrating or switching branches.
+same when migrating or switching branches. `task doctor` reports the checked-out
+branch, warns on `live_checkout` head drift (`--expect-branch` or
+`PUBLIC_DOTFILES_EXPECTED_BRANCH`), fails during a rebase or merge, and warns
+when a plain `git pull` could rewrite the checkout in place; it never switches
+branches.

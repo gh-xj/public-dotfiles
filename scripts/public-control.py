@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import stat
@@ -391,11 +392,43 @@ def generated_fingerprint(generation, limit=10000):
     return "ok", digest.hexdigest()
 
 
+def elapsed_days(etime):
+    """Days in a ps etime value ([[dd-]hh:]mm:ss)."""
+    return int(etime.split("-")[0]) if "-" in etime else 0
+
+
+def sparkle_waiting(home, runner=run, app_dirs=None):
+    """Read-only: stalled Sparkle updaters and staged updates; prints bundle ids and ages, never argv."""
+    waiting, staged = [], []
+    for line in runner(["ps", "-axo", "etime=,command="]).stdout.splitlines():
+        etime, _, command = line.strip().partition(" ")
+        match = re.search(r"Sparkle\.framework/\S*/Autoupdate (\S+) ", command + " ")
+        if match and elapsed_days(etime) >= 2:
+            waiting.append({"bundle_id": match.group(1), "age_days": elapsed_days(etime)})
+    app_dirs = app_dirs or [Path("/Applications"), home / "Applications"]
+    version = lambda app: (read_plist(app / "Contents/Info.plist").get("CFBundleShortVersionString"))
+    for app in sorted((home / "Library/Caches").glob("*/org.sparkle-project.Sparkle/Installation/*/*/*.app")):
+        installed = next((d / app.name for d in app_dirs if (d / app.name).is_dir()), None)
+        if installed and version(app) != version(installed):
+            staged.append({"bundle_id": app.relative_to(home / "Library/Caches").parts[0],
+                           "staged": version(app), "installed": version(installed)})
+    advice = "quit and reopen the app; nothing is killed" if waiting or staged else None
+    return {"waiting_updaters": waiting, "staged_updates": staged, "advice": advice}
+
+
+def read_plist(path):
+    try:
+        return plistlib.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return {}
+
+
 class Control:
-    def __init__(self, repo, home, flake=None, generation=None, runner=run, overlay=None):
+    def __init__(self, repo, home, flake=None, generation=None, runner=run, overlay=None, expected_branch=None):
         self.repo, self.home = repo.resolve(), home.absolute()
         self.flake, self.desired, self.run = flake, generation.resolve() if generation else None, runner
         self.overlay = overlay
+        self.expected_branch = expected_branch
         self.target_home = None
         profile = home / ".local/state/nix/profiles/home-manager"
         if home == Path.home():
@@ -408,8 +441,35 @@ class Control:
         dirty = self.run(prefix + ["status", "--short"])
         head = self.run(prefix + ["rev-parse", "HEAD"])
         main = self.run(prefix + ["rev-parse", "refs/remotes/origin/main"])
+        branch = self.run(prefix + ["symbolic-ref", "--short", "-q", "HEAD"])
         return {"revision": revision(head.stdout.strip()), "origin_main_revision": revision(main.stdout.strip()),
+                "branch": branch.stdout.strip() or None if head.returncode == 0 else None,
+                "detached": branch.returncode == 1 if head.returncode == 0 else None,
                 "dirty": bool(dirty.stdout.strip()) if dirty.returncode == 0 else None}
+
+    def live_checkout(self, expected_branch=None):
+        """Read-only: an in-progress rebase/merge breaks live config; warn on pulls that could rewrite it."""
+        git = ["git", "--no-optional-locks", "-C", self.repo]
+        gitpath = lambda name: Path(self.run(git + ["rev-parse", "--git-path", name]).stdout.strip())
+        found = [name for name in ("rebase-merge", "rebase-apply", "MERGE_HEAD")
+                 if (p := gitpath(name)) and (p if p.is_absolute() else self.repo / p).exists()]
+        report = {"state": "ok", "warnings": []}
+        if found:
+            unmerged = self.run(git + ["diff", "--name-only", "--diff-filter=U"]).stdout.split()
+            return {"state": "rebase_in_progress" if found[0] != "MERGE_HEAD" else "merge_in_progress",
+                    "unmerged": unmerged, "warnings": []}
+        source = self.source()
+        ahead = self.run(git + ["rev-list", "--count", "@{upstream}..HEAD"])
+        config = lambda key: self.run(git + ["config", "--get", key]).stdout.strip()
+        if ahead.stdout.strip().isdigit() and int(ahead.stdout) > 0 and (config("pull.rebase") != "false" or config("pull.ff") != "only"):
+            report["warnings"].append({"pull_policy": f"branch is ahead of upstream and a plain git pull may rebase or merge in place; "
+                                       f"run: git -C <repoRoot> config pull.rebase false && git -C <repoRoot> config pull.ff only"})
+        if expected_branch and source["detached"]:
+            report["warnings"].append({"head_drift": f"HEAD is detached; expected branch {expected_branch}"})
+        elif expected_branch and source["branch"] and source["branch"] != expected_branch:
+            report["warnings"].append({"head_drift": f"checked out {source['branch']}, expected {expected_branch}"
+                                       + ("; working tree is dirty" if source["dirty"] else "") + "; check out the target branch before switching"})
+        return report
 
     def public_checkout(self):
         result = self.run(["git", "--no-optional-locks", "-C", self.repo, "status", "--porcelain=v1", "-z",
@@ -499,6 +559,7 @@ class Control:
                           upstream_proposals=upstream_proposals(self.repo, self.overlay), jobs=job_outcomes(self.home),
                           codex_rules=codex_rule_proof(self.home),
                           pressure=self.pressure(), public_checkout=self.public_checkout(),
+                          live_checkout=self.live_checkout(self.expected_branch), apps={"sparkle_waiting": sparkle_waiting(self.home, self.run)},
                           skills=skills_inventory(self.home))
         return report
 
@@ -633,6 +694,7 @@ def main():
     doctor.add_argument("--live", action="store_true")
     doctor.add_argument("--generation", type=Path, help="already built comparison generation (read-only)")
     doctor.add_argument("--flake", default=os.getenv("PUBLIC_DOTFILES_HOME_FLAKE"))
+    doctor.add_argument("--expect-branch", default=os.getenv("PUBLIC_DOTFILES_EXPECTED_BRANCH"), help="warn when the live checkout is on another branch")
     doctor.add_argument("--overlay", type=Path, help="downstream repo to scan for upstream-pending markers")
     plan = sub.add_parser("plan", help="Preview a built native generation; never activate it")
     plan.add_argument("--generation", type=Path, required=True)
@@ -654,7 +716,7 @@ def main():
                                     old_generation=Path(args.old_generation) if args.old_generation else None)
         else:
             control = Control(args.repo, args.home, getattr(args, "flake", None), args.generation,
-                              overlay=getattr(args, "overlay", None))
+                              overlay=getattr(args, "overlay", None), expected_branch=getattr(args, "expect_branch", None))
             control.select()
             report = control.plan(args.scope, args.source_mode) if args.command == "plan" else control.doctor(args.live)
         if args.command == "plan" and not args.json:
@@ -663,6 +725,10 @@ def main():
             print(json.dumps(report, indent=2, ensure_ascii=False))
         broken = [entry for item in (report.get("settings_undeclared") or {}).values()
                   for entry in item.get("missing_hook_commands", [])] if args.command == "doctor" else []
+        state = report.get("live_checkout", {}).get("state", "ok") if args.command == "doctor" else "ok"
+        if state != "ok":
+            parser.exit(1, f"live checkout has a {state.replace('_', ' ')}; resolve it before applying: "
+                        + ", ".join((report["live_checkout"]["unmerged"] or ["no unmerged paths"])) + "\n")
         if broken:
             parser.exit(1, "hook commands that cannot run: " + "; ".join(broken) + "\n")
     except SafeError as error:

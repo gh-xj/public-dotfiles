@@ -472,3 +472,74 @@ if len(sys.argv) > 1:
         (fixture / "home-files/dangling").symlink_to(declared + "/missing")
         assert "dangling generated target" in verify().stderr
     print("live-link parser gate skips Git-ignored runtime trees and rejects owned invalid config")
+
+
+# Live checkout guard: real temporary upstream and clone, no live home.
+def git(cwd, *argv, check=True):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid", GIT_CONFIG_GLOBAL="/dev/null")
+    return subprocess.run(["git", "-C", str(cwd), *argv], capture_output=True, text=True, check=check, env=env)
+
+
+with tempfile.TemporaryDirectory(prefix="live-checkout-") as tmp:
+    base = Path(tmp).resolve()
+    upstream, clone, home = base / "upstream", base / "clone", base / "home"
+    home.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(upstream)], check=True)
+    (upstream / "f.txt").write_text("base\n")
+    git(upstream, "add", "."); git(upstream, "commit", "-qm", "base")
+    subprocess.run(["git", "clone", "-q", str(upstream), str(clone)], check=True)
+    (clone / "f.txt").write_text("local\n")
+    git(clone, "commit", "-qam", "local")
+    (upstream / "f.txt").write_text("remote\n")
+    git(upstream, "commit", "-qam", "remote")
+    git(clone, "fetch", "-q")
+
+    def doctor_checkout(expect=None):
+        return control.Control(clone, home, expected_branch=expect).live_checkout(expect)
+
+    assert doctor_checkout()["state"] == "ok"
+    assert "pull_policy" in doctor_checkout()["warnings"][0], "ahead without repo-local keys must warn"
+    git(clone, "config", "pull.rebase", "false"); git(clone, "config", "pull.ff", "only")
+    assert doctor_checkout()["warnings"] == []
+    before = (git(clone, "status", "--porcelain").stdout, (clone / "f.txt").read_text(), git(clone, "rev-parse", "HEAD").stdout)
+    pulled = git(clone, "pull", check=False)
+    assert pulled.returncode != 0, "diverged pull must refuse with repo-local keys"
+    assert before == (git(clone, "status", "--porcelain").stdout, (clone / "f.txt").read_text(), git(clone, "rev-parse", "HEAD").stdout)
+    assert doctor_checkout("main")["warnings"] == []
+    assert "expected feature" in doctor_checkout("feature")["warnings"][0]["head_drift"]
+    (clone / "f.txt").write_text("dirty\n")
+    assert "working tree is dirty" in doctor_checkout("feature")["warnings"][0]["head_drift"]
+    git(clone, "checkout", "-q", "f.txt")
+    git(clone, "checkout", "-q", "--detach")
+    assert "detached" in doctor_checkout("main")["warnings"][0]["head_drift"]
+    git(clone, "checkout", "-q", "main")
+    git(clone, "rebase", "origin/main", check=False)
+    stopped = doctor_checkout()
+    assert stopped["state"] == "rebase_in_progress" and stopped["unmerged"] == ["f.txt"]
+    with patch.object(sys, "argv", ["public-control.py", "--repo", str(clone), "--home", str(home), "doctor", "--live"]):
+        try:
+            control.main()
+        except SystemExit as error:
+            assert error.code == 1
+        else:
+            raise AssertionError("rebase in progress must fail doctor")
+print("live checkout guard reports rebase state, pull policy and branch drift without touching files")
+
+
+# Sparkle probe: a stale updater and a staged newer version; argv and home never printed.
+import plistlib
+with tempfile.TemporaryDirectory(prefix="sparkle-") as tmp:
+    home = Path(tmp).resolve()
+    apps = home / "Applications"
+    for where, version in ((apps / "Demo.app", "1.0"),
+                           (home / "Library/Caches/com.example.demo/org.sparkle-project.Sparkle/Installation/abc/def/Demo.app", "1.1")):
+        (where / "Contents").mkdir(parents=True)
+        (where / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": version}))
+    ps = ("  3-02:10:00 /Applications/Demo.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate com.example.demo /Users/someone someone\n"
+          "     05:00 /Applications/Fresh.app/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate com.example.fresh /Users/someone someone\n")
+    found = control.sparkle_waiting(home, lambda argv, **kw: subprocess.CompletedProcess(argv, 0, ps, ""), [apps])
+    assert found["waiting_updaters"] == [{"bundle_id": "com.example.demo", "age_days": 3}]
+    assert found["staged_updates"] == [{"bundle_id": "com.example.demo", "staged": "1.1", "installed": "1.0"}]
+    assert "someone" not in json.dumps(found) and "quit and reopen" in found["advice"]
+print("sparkle probe lists stale updaters and staged newer versions without argv")

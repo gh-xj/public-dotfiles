@@ -1,7 +1,7 @@
 # Downstream data, public implementation
 
 A separate flake imports `public.homeModules.default` and supplies local data.
-Start from `examples/downstream/flake.nix` and `host.nix` in your private owner.
+Start from `examples/downstream/flake.nix`, `host.nix` and `Taskfile.yml` (owner tasks composing the public ones) in your private owner.
 The fixture deliberately uses only synthetic identities; do not put a real
 host or provider command back into this repo.
 Pin public in the downstream lock, then update that pin explicitly after rebase.
