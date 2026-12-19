@@ -17,6 +17,12 @@ in
       force = true;
     };
 
+    # Convenience over mkRepoFile: one home.file entry per manifest line. The
+    # manifest is a repo-relative string or a Nix path (downstream flakes).
+    mkRepoFilesFromManifest = manifest:
+      let file = if builtins.isString manifest then mkStorePath manifest else manifest;
+      in lib.genAttrs (import ./live-manifest.nix { inherit lib; } (builtins.readFile file)) mkRepoFile;
+
     mkGeneratedText = text: {
       inherit text;
     };

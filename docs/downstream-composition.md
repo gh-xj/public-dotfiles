@@ -33,6 +33,41 @@ a `.claude` parent symlink into its repository), set
 owner preserves the live settings and merges required public integration itself;
 do not disable all helper delivery.
 
+## Manifest-driven live links
+
+`publicDotfilesDelivery.mkRepoFilesFromManifest` is a convenience over
+`mkRepoFile`, not a separate activation path: it turns a manifest into one
+`home.file` entry per line (`mkOutOfStoreSymlink` into `repoRoot`). Pass a
+repo-relative string, or a Nix path from a downstream flake.
+
+```nix
+home.file = publicDotfilesDelivery.mkRepoFilesFromManifest ./live-paths.txt;
+```
+
+```text
+# $HOME-relative path, which is also the repo-relative source path
+.config/example/app.conf
+.local/bin/example-tool
+```
+
+Blank lines and `#` lines are ignored. Absolute paths, `..` components and
+duplicates fail evaluation. A missing source stays a dangling link, which
+`scripts/verify-home-drift.sh` reports as an unavailable declared target.
+`mkRepoFile` and `mkRepoTree` remain for explicit entries.
+
+## Vendor CLI skills and paste transport
+
+`scripts/skill-sync.py status|sync --config FILE` keeps an installed vendor
+CLI's skills current. The config (template: `config/skill-sync/example.json`)
+names the source (installed package dir, or git URL plus tag), the skills, and
+regex `edits`, each with a required `why`. Only skills already installed locally
+sync; local-only skills are untouched. `sync` is a dry run that prints a diff
+stat; `--apply` writes and records a baseline, and refuses skills hand-edited
+since that baseline unless `--force`. Keep real registries in the downstream.
+
+`scripts/paste-bundle.py encode|decode` moves files across a chat paste limit as
+split, checksummed text parts (`--max-chars`, default 20000).
+
 ## Upstream proposals
 
 An overlay is where a machine unblocks itself, not where generic ideas live.

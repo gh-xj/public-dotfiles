@@ -1,0 +1,18 @@
+{
+  "_comment": "Synthetic template. Copy to a downstream owner and fill in; public carries no vendor registry. Run: scripts/skill-sync.py status|sync --config FILE",
+  "clis": [
+    {
+      "name": "example-cli",
+      "version_command": ["example-cli", "--version"],
+      "tag": "v1.0.0",
+      "source_dir": "~/.local/lib/example-cli/skills",
+      "git_url": null,
+      "local_dir": "~/.claude/skills",
+      "shadow_dirs": ["~/.agents/skills"],
+      "skills": ["example-skill"],
+      "edits": [
+        {"skill": "example-skill", "file": "SKILL.md", "pattern": "^name: .*$", "replace": "name: example-skill", "why": "Keep the local skill id stable across vendor renames."}
+      ]
+    }
+  ]
+}
