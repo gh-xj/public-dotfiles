@@ -15,7 +15,10 @@ Agent Teams split-pane smoke test are not automated; Teams remains in-process.
 The Codex policy forbids `rm -rf /` and prompts for the prefixes `git push --force`,
 `git push -f`, `git reset --hard`, and `git clean -fd`. Options placed later in
 the Git command and commands wrapped by scripts can fall outside these prefixes.
-Run `python3 scripts/probe-codex-rules.py` after a Codex upgrade. It checks the
+Run `python3 scripts/probe-codex-rules.py --record` after a Codex upgrade (about
+a minute; it is not part of `task check`). `task doctor` shows `codex_rules` as
+proven, stale or unproven by comparing the recorded version with the installed
+one. The probe checks the
 declared prefixes and exercises both decisions against inert executables via a
 loopback server, including when approvals are set to `never` or shell sandboxing
 is bypassed.

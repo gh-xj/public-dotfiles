@@ -29,6 +29,8 @@ check_python="$(nix_cmd eval --raw --impure --expr '(builtins.getFlake (toString
 python3 scripts/verify-generated-links.py "$generation" \
   --map "/Users/example/public-dotfiles=$repo_root"
 python3 scripts/test-agent-guard.py
+python3 scripts/readonly-command-guard.py --self-test >/dev/null
+python3 scripts/heartbeat-monitor.py --self-test >/dev/null
 python3 scripts/test-agent-status.py
 python3 scripts/test-agent-handoff.py
 python3 scripts/test-apfs-size.py

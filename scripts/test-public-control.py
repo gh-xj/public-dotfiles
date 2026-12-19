@@ -235,6 +235,15 @@ with tempfile.TemporaryDirectory(prefix="doctor-jobs-") as tmp:
     assert states == {"broke": "failed", "fine": "ok", "late": "stale", "odd": "unreadable"}
 print("doctor reports scheduled-job outcomes: ok, failed, stale and unreadable")
 
+with tempfile.TemporaryDirectory(prefix="doctor-codex-proof-") as tmp:
+    jobs = Path(tmp) / ".local/state/public-dotfiles/jobs"
+    assert control.codex_rule_proof(Path(tmp), "1.2.3") == {"state": "unproven", "installed": "1.2.3"}
+    jobs.mkdir(parents=True)
+    (jobs / "codex-rule-proof.json").write_text(json.dumps({"ok": True, "at": 1, "expires": 2, "detail": "1.2.3 28/28"}))
+    assert control.codex_rule_proof(Path(tmp), "1.2.3")["state"] == "proven"
+    assert control.codex_rule_proof(Path(tmp), "1.3.0") == {"state": "stale", "installed": "1.3.0", "proven": "1.2.3"}
+print("doctor reports Codex rule proof: unproven, proven and stale after an upgrade")
+
 
 with tempfile.TemporaryDirectory(prefix="detach-agent-config-") as tmp:
     home = Path(tmp) / "home"

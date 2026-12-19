@@ -298,6 +298,21 @@ def job_outcomes(home, now=None):
     return found
 
 
+def codex_rule_proof(home, installed=None):
+    """Whether the recorded `probe-codex-rules.py --record` run matches the installed Codex version."""
+    if installed is None and shutil.which("codex"):
+        words = run(["codex", "--version"]).stdout.split()
+        installed = words[-1] if words else None
+    record = read_json(home / ".local/state/public-dotfiles/jobs/codex-rule-proof.json", {})
+    detail = record.get("detail") if isinstance(record, dict) and record.get("ok") is True else None
+    proven = detail.split()[0] if isinstance(detail, str) and detail.split() else None
+    if not installed:
+        return {"state": "no-codex"}
+    if not proven:
+        return {"state": "unproven", "installed": installed}
+    return {"state": "proven" if proven == installed else "stale", "installed": installed, "proven": proven}
+
+
 def leaves(root, limit=4096):
     result = {}
     if not root.exists():
@@ -482,6 +497,7 @@ class Control:
                           settings_undeclared=settings_undeclared(self.home, self.repo, self.mutable_targets()),
                           generated_links=link_health(self.home, self.active), mutable_link_migrations=self.detached(),
                           upstream_proposals=upstream_proposals(self.repo, self.overlay), jobs=job_outcomes(self.home),
+                          codex_rules=codex_rule_proof(self.home),
                           pressure=self.pressure(), public_checkout=self.public_checkout(),
                           skills=skills_inventory(self.home))
         return report

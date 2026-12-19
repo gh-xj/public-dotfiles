@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Probe Codex exec-policy dispatch through loopback and an inert marker executable."""
+"""Probe Codex exec-policy dispatch through loopback and an inert marker executable.
+
+`--record` stores the outcome as the `codex-rule-proof` job record
+("<version> <n>/<n>"); `task doctor` reports the rules as proven only while the
+installed codex version matches it. A full run takes over a minute, so run it
+after a Codex upgrade rather than from `task check`.
+"""
+import importlib.util
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
@@ -7,6 +14,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -114,16 +122,28 @@ stream_max_retries = 0
               f"{'marker written' if executed else 'marker blocked'}", flush=True)
 
 
+def record(detail):
+    spec = importlib.util.spec_from_file_location("agent_job", Path(__file__).with_name("agent-job.py"))
+    job = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(job)
+    job.record("codex-rule-proof", True, 90 * 86400, detail)
+
+
 def main():
-    print(subprocess.check_output([CODEX, "--version"], text=True).strip())
+    version = subprocess.check_output([CODEX, "--version"], text=True).strip()
+    print(version)
     for command, expected in (*CASES, (("git", "push", "--force-with-lease"), None), (("git", "status"), None),
                               (("find", ".", "-name", "fixture"), None)):
         result = subprocess.check_output([CODEX, "execpolicy", "check", "--rules", RULES, "--", *command], text=True)
         assert json.loads(result).get("decision") == expected, (command, result)
+    passed = 0
     for bypass in (False, True):
         for command, expected in CASES:
             for decision in ("allow", expected):
                 verify(shlex.join(command), command[1:], decision, bypass)
+                passed += 1
+    if "--record" in sys.argv[1:]:
+        record(f"{version.split()[-1]} {passed}/{passed}")
 
 
 if __name__ == "__main__":

@@ -166,3 +166,19 @@ Run this gate after changing Codex config policy:
 ```bash
 task check
 ```
+
+## Read-only command guard and heartbeats
+
+`scripts/readonly-command-guard.py` answers whether an argv is read-only: exit 0
+allowed, 2 blocked with a reason. It is a conservative token-level policy check,
+not a shell parser or a sandbox. Unknown commands are blocked unless allowlisted,
+shell composition and redirection tokens are blocked, and write flags such as
+`find -delete` or `sed -i` are denied. Point `--config` (or
+`READONLY_GUARD_CONFIG`) at a JSON allowlist to replace the small default; keep
+it narrow and review additions. `--self-test` runs from `task check`.
+
+Resident daemons that cannot run under `agent-job` write
+`~/.local/state/<task>/heartbeat.json` (`at`, `ok`, `interval_secs`, `note`).
+`scripts/heartbeat-monitor.py` reports FRESH, STALE (older than three
+intervals, 7200 s without one) or BAD, exiting 0 healthy, 1 stale or bad, 2
+missing or invalid. Scheduled jobs use `agent-job` records instead.
