@@ -169,6 +169,16 @@ tree, and drill a restore before deleting; `check` holds an exclusive lock, so
 list with `--no-lock`. Check the actual object store and local refs
 before assuming a Git remote or restic snapshot contains every branch.
 
+`scripts/restic-freshness.py` is a check-only freshness verifier: `status` reads
+the last recorded state, `verify` validates the JSON config
+(`~/.config/public-dotfiles/restic-freshness.json`: `repository`, `env`,
+`max_age_hours`, optional `check_subset`, `remote_df`, `preflight` argv), and
+`tick` runs `restic snapshots --json --no-lock`, an optional
+`restic check --read-data-subset=...` and a remote `df`. It only ever invokes
+`snapshots` and `check` (never backup, forget, prune or unlock), passes an
+allowlisted environment, records state atomically under `~/.local/state`, and
+redacts stderr unless `--show-stderr`. Use `--json` for typed problems.
+
 ## Check what actually runs
 
 The active provider order is the Claude cursor-shape wrapper
