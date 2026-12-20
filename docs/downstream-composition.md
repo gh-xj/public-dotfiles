@@ -36,16 +36,52 @@ do not disable all helper delivery.
 
 ## Opt in to VoiceInk Local CLI
 
-The downstream owner provides the executable and its runtime. With VoiceInk
-closed, back up its preferences before assigning ownership of the command,
-timeout, modes, and custom prompts. Generate the downstream declaration from
-the pinned public checkout, passing the absolute path to the executable:
+The repository includes an optional Qwen helper for Apple Silicon. Run
+`scripts/voiceink-qwen-install.sh` with VoiceInk and the Xcode Command Line
+Tools installed. It builds a helper app under
+`~/.local/share/voiceink-qwen/bin` and links to VoiceInk's existing RefineXPC
+service. Set `VOICEINK_APP` if the app is installed elsewhere. RefineXPC is a
+private interface verified with VoiceInk 2.30. Recheck the helper after a
+VoiceInk upgrade.
+
+Place the complete [Qwen3.5-9B MLX 4-bit model](https://huggingface.co/mlx-community/Qwen3.5-9B-4bit/tree/8b2b98c00a6b4d291155e4890773ca8f769aee53)
+in `~/.local/share/voiceink-qwen/models/qwen3.5-9b-4bit`. The model is about
+5.95 GB. The installer and Home Manager leave model acquisition to the
+operator. The first dictation starts the helper, subsequent dictations
+reuse it, and it exits after 15 idle minutes. The wrapper removes the
+vocabulary block from the enhancement input. VoiceInk still performs its
+dictionary correction before enhancement.
+
+Test the installed helper with a synthetic transcript before composing the
+preferences:
 
 ```sh
-test -x "$VOICEINK_LOCAL_CLI" &&
+VOICEINK_USER_PROMPT='<TRANSCRIPT>呃我们明天下午三点开会，不是，四点开会。</TRANSCRIPT>' \
+  ~/.local/share/voiceink-qwen/bin/voiceink-qwen-cli
+```
+
+The helper's stdout contains only the cleaned text. Startup failures are
+recorded in `~/.local/share/voiceink-qwen/daemon.log`. To test or install in a
+separate private directory, set `VOICEINK_QWEN_HOME` during installation and
+use the resulting absolute path to the wrapper. Shut down a running helper
+before reinstalling if you want the new build to take effect immediately:
+
+```sh
+printf '%s\n' '{"cmd":"shutdown"}' | nc -U ~/.local/share/voiceink-qwen/daemon.sock
+```
+
+With VoiceInk closed, back up its preferences before assigning ownership of
+the command, timeout, modes, and custom prompts. Generate the downstream
+declaration from the pinned public checkout. It defaults to the helper's
+portable `~/` path. Pass `--wrapper "$VOICEINK_LOCAL_CLI"` to use another
+executable, or to supply an absolute path when the home directory contains
+spaces.
+
+```sh
+test -x ~/.local/share/voiceink-qwen/bin/voiceink-qwen-cli &&
   voiceink_settings_tmp=$(mktemp ./voiceink-local-cli.XXXXXXXX) &&
   python3 "$PUBLIC_DOTFILES/examples/downstream/voiceink-local-cli.py" \
-    --wrapper "$VOICEINK_LOCAL_CLI" > "$voiceink_settings_tmp" &&
+    > "$voiceink_settings_tmp" &&
   mv "$voiceink_settings_tmp" voiceink-local-cli.json
 ```
 
@@ -56,9 +92,9 @@ xj.publicDotfiles.macosSettings.extraDomains =
 
 The declaration adds a 60-second timeout, enables Local CLI enhancement in the
 existing `right command` mode, and adds `Qwen 中文清理` with a Chinese transcript
-cleanup prompt. The generator preserves the other public modes and any custom
-prompts already in its input ledger. Regenerate against the new public ledger
-when updating its modes. Store the generated file with the downstream profile
+cleanup prompt shared with the helper. The generator preserves the other public
+modes and any custom prompts already in its input ledger. Regenerate against
+the new public ledger when updating its modes. Store the generated file with the downstream profile
 and keep credentials outside it.
 
 After the downstream profile switches, the installed `macos-settings diff`

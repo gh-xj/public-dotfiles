@@ -144,10 +144,13 @@ wanted = json.loads(extras)[voiceink]
 assert domains[voiceink] == baseline[voiceink] | wanted
 assert wanted["localCLICommandTemplate"] == "'/opt/fixture tools/voiceink'"
 assert wanted["localCLITimeoutSeconds"] == 60.0
+portable_extras = json.loads(subprocess.check_output([sys.executable, generator], text=True))
+assert portable_extras[voiceink]["localCLICommandTemplate"] == "~/.local/share/voiceink-qwen/bin/voiceink-qwen-cli"
 modes = json.loads(base64.b64decode(wanted["modeConfigurationsV2"]["$data"]))
 old_modes = json.loads(base64.b64decode(baseline[voiceink]["modeConfigurationsV2"]["$data"]))
 assert modes[1] == old_modes[1] and len(modes) == len(old_modes) + 1
 prompts = json.loads(base64.b64decode(wanted["customPrompts"]["$data"]))
+assert prompts[-1]["promptText"] == (root / "config/voiceink-qwen/prompt.txt").read_text(encoding="utf-8")
 assert modes[0]["name"] == "right command" and modes[-1]["name"] == "Qwen 中文清理"
 assert all(mode["selectedAIProvider"] == "Local CLI" and mode["selectedPrompt"] == prompts[-1]["id"]
            for mode in (modes[0], modes[-1]))

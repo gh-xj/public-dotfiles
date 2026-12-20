@@ -52,6 +52,7 @@ python3 scripts/test-render-snippet.py >/dev/null
 python3 scripts/test-home-drift-nested.py >/dev/null
 python3 scripts/test-lane.py
 python3 scripts/test-macos-settings.py
+python3 scripts/test-voiceink-qwen-cli.py
 python3 scripts/test-karabiner.py
 python3 scripts/test-provenance.py
 python3 scripts/test-public-control.py "$generation"
