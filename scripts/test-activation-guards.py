@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run actual generated activation blocks against isolated ownership fixtures."""
 import importlib.util
+import base64
 import json
 import os
 from pathlib import Path
@@ -114,3 +115,42 @@ opted_out = subprocess.run(control.NIX + ["eval", "--impure", "--raw", "--expr",
                            check=True, capture_output=True, text=True).stdout
 assert "--skip .codex/hooks.json" in opted_out
 print("explicit seed opt-out remains authoritative without downstream home.file")
+
+# Build only the opted-in tool. The generated activation and manual diff must
+# use the same composed ledger and leave unrelated baseline keys intact.
+voiceink = "com.prakashjoshipax.VoiceInk"
+wrapper = "/opt/fixture tools/voiceink"
+generator = root / "examples/downstream/voiceink-local-cli.py"
+extras = subprocess.check_output([sys.executable, str(generator), "--wrapper", wrapper], text=True)
+expression = f'''let f = builtins.getFlake {json.dumps(str(root))};
+  h = f.homeConfigurations.example.extendModules {{ modules = [{{
+    xj.publicDotfiles.macosSettings.extraDomains = builtins.fromJSON {json.dumps(extras)};
+  }}]; }}; in '''
+tool = Path(subprocess.check_output(
+    control.NIX + ["build", "--no-link", "--print-out-paths", "--impure", "--expr", expression +
+                   'builtins.head (builtins.filter (p: (p.name or "") == "macos-settings") h.config.home.packages)'],
+    text=True,
+).strip()) / "bin/macos-settings"
+hook = subprocess.check_output(
+    control.NIX + ["eval", "--raw", "--impure", "--expr", expression + "h.config.home.activation.macosSettings.data"],
+    text=True,
+)
+ledger_path = re.search(r"--data (/nix/store/\S+) apply", hook).group(1)
+assert ledger_path in tool.read_text()
+baseline = json.loads((root / "config/macos/settings.json").read_text())["domains"]
+domains = json.loads(Path(ledger_path).read_text())["domains"]
+assert domains["com.apple.finder"] == baseline["com.apple.finder"]
+wanted = json.loads(extras)[voiceink]
+assert domains[voiceink] == baseline[voiceink] | wanted
+assert wanted["localCLICommandTemplate"] == "'/opt/fixture tools/voiceink'"
+assert wanted["localCLITimeoutSeconds"] == 60.0
+modes = json.loads(base64.b64decode(wanted["modeConfigurationsV2"]["$data"]))
+old_modes = json.loads(base64.b64decode(baseline[voiceink]["modeConfigurationsV2"]["$data"]))
+assert modes[1] == old_modes[1] and len(modes) == len(old_modes) + 1
+prompts = json.loads(base64.b64decode(wanted["customPrompts"]["$data"]))
+assert modes[0]["name"] == "right command" and modes[-1]["name"] == "Qwen 中文清理"
+assert all(mode["selectedAIProvider"] == "Local CLI" and mode["selectedPrompt"] == prompts[-1]["id"]
+           for mode in (modes[0], modes[-1]))
+capture = subprocess.run([tool, "capture"], capture_output=True, text=True)
+assert capture.returncode == 2 and "writable ledger" in capture.stderr
+print("downstream macOS settings: opt-in VoiceInk modes, ledger replacement, shared diff/apply data, capture guard passed")

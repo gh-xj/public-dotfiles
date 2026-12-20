@@ -18,6 +18,7 @@ through the downstream's normal switch.
 | `encryptedMirrors.<name>` | Public engine with generic defaults; downstream supplies repository, remote and key id |
 | `scratchGc.enable = false` | Public creates no scratch package/home target; private owner may claim it directly |
 | `scratchGc.package` with `.enable = true` | Optional delivery of a complete downstream package, not a public scratch implementation |
+| `macosSettings.extraDomains` | Downstream macOS defaults keyed by domain and setting. Each supplied value replaces the public value for that key. |
 
 The downstream fixture claims its own hooks and scratch target to prove that
 neither needs `home.file.<path>.enable = lib.mkForce false`. Real hook ownership
@@ -32,6 +33,42 @@ a `.claude` parent symlink into its repository), set
 `.claude/statusline-command.sh`, `agent-pane-title`, or `agent-session`. The default is true for standalone installs. The private
 owner preserves the live settings and merges required public integration itself;
 do not disable all helper delivery.
+
+## Opt in to VoiceInk Local CLI
+
+The downstream owner provides the executable and its runtime. With VoiceInk
+closed, back up its preferences before assigning ownership of the command,
+timeout, modes, and custom prompts. Generate the downstream declaration from
+the pinned public checkout, passing the absolute path to the executable:
+
+```sh
+test -x "$VOICEINK_LOCAL_CLI" &&
+  voiceink_settings_tmp=$(mktemp ./voiceink-local-cli.XXXXXXXX) &&
+  python3 "$PUBLIC_DOTFILES/examples/downstream/voiceink-local-cli.py" \
+    --wrapper "$VOICEINK_LOCAL_CLI" > "$voiceink_settings_tmp" &&
+  mv "$voiceink_settings_tmp" voiceink-local-cli.json
+```
+
+```nix
+xj.publicDotfiles.macosSettings.extraDomains =
+  builtins.fromJSON (builtins.readFile ./voiceink-local-cli.json);
+```
+
+The declaration adds a 60-second timeout, enables Local CLI enhancement in the
+existing `right command` mode, and adds `Qwen 中文清理` with a Chinese transcript
+cleanup prompt. The generator preserves the other public modes and any custom
+prompts already in its input ledger. Regenerate against the new public ledger
+when updating its modes. Store the generated file with the downstream profile
+and keep credentials outside it.
+
+After the downstream profile switches, the installed `macos-settings diff`
+compares the composed ledger. Standalone `task doctor` and `task capture` still
+use the public ledger. Capture a composed configuration only into an explicit
+writable ledger with `macos-settings --data FILE capture`. To roll back, remove
+the downstream declaration and switch with VoiceInk closed. The public modes
+are then restored. Restore the backed-up values for the command, timeout, and
+custom prompts if you also want to undo those keys, which the public baseline
+leaves app-owned.
 
 ## Extension layer for a public Python script
 
