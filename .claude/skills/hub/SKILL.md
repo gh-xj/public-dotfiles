@@ -1,6 +1,6 @@
 ---
 name: hub
-description: Use when acting as the hub of a Rex session that runs several Claude Code lanes in parallel - opening a lane for a large independent piece of work, talking to lanes, or closing a lane that has delivered; also before any pane runs `lane spawn`, `lane resume`, `lane adopt` or `lane move` (where it opens: beside a lane vs a new window). Not for subagents inside one session.
+description: Use when acting as the hub of a Rex session that runs several Claude Code lanes in parallel - opening a lane for a large independent piece of work, talking to lanes, or closing a lane that has delivered; also before any pane runs `lane spawn`, `lane resume`, `lane adopt` or `lane move` (where it opens, beside a lane vs a new window). Not for subagents inside one session.
 ---
 
 # Hub
