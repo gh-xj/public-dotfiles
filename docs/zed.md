@@ -6,7 +6,7 @@ same checkout or a sibling Git worktree without moving the agents.
 
 ## Sources and delivery
 
-- Settings, keymap, tasks, snippets and theme: `.config/zed/` in this repo
+- Settings, keymap, tasks and snippets: `.config/zed/` in this repo
 - Home Manager: individual repo-backed links in `~/.config/zed/`
 - App installation: `zed` in `Brewfile`
 - CLI: Homebrew installs `zed`; use `zed path/to/worktree`
@@ -16,11 +16,12 @@ configuration. Edit the repo sources to change the baseline. Credentials,
 agent accounts, sessions, model/provider settings and prompt databases remain
 app-owned or private; none are restored from historical public config.
 
-History provenance: preferences, One theme and Markdown snippets were recovered
+History provenance: preferences and Markdown snippets were recovered
 from the parent of `752843c` (2026-04-17 removal). Keyboard alignment follows
 the current Neovim sources rather than the obsolete agent/config guide.
-Three malformed white color values in the historical theme were normalized
-to valid RGBA. `task check` validates the Zed JSON and theme colors.
+The default Zed profile follows the system appearance using the built-in
+One Light and One Dark themes.
+`task check` validates the Zed JSON.
 
 ## Shared editing habits
 

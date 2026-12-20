@@ -65,7 +65,6 @@ in
       "zed/keymap.json" = mkRepoFile ".config/zed/keymap.json";
       "zed/tasks.json" = mkRepoFile ".config/zed/tasks.json";
       "zed/snippets/markdown.json" = mkRepoFile ".config/zed/snippets/markdown.json";
-      "zed/themes/xj-one-theme.json" = mkRepoFile ".config/zed/themes/xj-one-theme.json";
     };
   };
 }
