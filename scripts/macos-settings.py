@@ -8,7 +8,6 @@ import base64
 import plistlib
 import subprocess
 from pathlib import Path
-from urllib.parse import unquote, urlparse
 
 
 DEFAULT_DATA = Path(__file__).resolve().parent.parent / "config/macos/settings.json"
@@ -17,7 +16,7 @@ ACTIVATE_SETTINGS = "/System/Library/PrivateFrameworks/SystemAdministration.fram
 RESTARTS = {
     "NSGlobalDomain": ("SystemUIServer",),
     "com.apple.WindowManager": ("SystemUIServer",),
-    "com.apple.dock": ("Dock",), "com.apple.finder": ("Finder",),
+    "com.apple.finder": ("Finder",),
     "com.apple.symbolichotkeys": ("SystemUIServer",),
 }
 
@@ -79,11 +78,6 @@ def domain_values(domain):
     return values
 
 
-def portable_path(value):
-    home = str(Path.home())
-    return "~" + value[len(home) :] if value == home or value.startswith(home + "/") else value
-
-
 def expand(value):
     if isinstance(value, str) and (value == "~" or value.startswith("~/")):
         return os.path.expanduser(value)
@@ -94,59 +88,11 @@ def expand(value):
     return value
 
 
-def dock_url(tile):
-    raw = tile.get("tile-data", {}).get("file-data", {}).get("_CFURLString", "")
-    if raw.startswith("file:"):
-        raw = unquote(urlparse(raw).path)
-    return portable_path(raw.rstrip("/"))
-
-
-def normalize_dock(key, value):
-    result = []
-    for tile in value:
-        kind = tile.get("tile-type")
-        if "spacer-tile" in (kind or ""):
-            result.append({"spacer": "small" if kind == "small-spacer-tile" else "regular"})
-        elif key == "persistent-apps":
-            result.append({"app": dock_url(tile)})
-        else:
-            result.append({"folder" if kind == "directory-tile" else "file": dock_url(tile)})
-    return result
-
-
-def expand_dock(key, value, live=()):
-    result = []
-    for item in value:
-        if "spacer" in item:
-            kind = "small-spacer-tile" if item["spacer"] == "small" else "spacer-tile"
-            result.append({"tile-data": {}, "tile-type": kind})
-            continue
-        label, path = next(iter(item.items()))
-        path = os.path.expanduser(path)
-        if key == "persistent-apps" and label == "app":
-            result.append({"tile-data": {"file-data": {"_CFURLString": path, "_CFURLStringType": 0}}})
-        else:
-            tile_data = {"file-data": {"_CFURLString": Path(path).as_uri(), "_CFURLStringType": 15}}
-            if label == "folder":
-                tile_data.update({"arrangement": 1, "displayas": 0, "showas": 0})
-                for old in live:
-                    if old.get("tile-type") == "directory-tile" and dock_url(old) == portable_path(path.rstrip("/")):
-                        tile_data.update({field: old["tile-data"][field] for field in
-                                          ("arrangement", "displayas", "showas") if field in old["tile-data"]})
-                        break
-            result.append({"tile-data": tile_data, "tile-type": "directory-tile" if label == "folder" else "file-tile"})
-    return result
-
-
 def normalized(key, value):
-    if key in ("persistent-apps", "persistent-others"):
-        return normalize_dock(key, value)
     return encode_data(value)
 
 
 def desired_value(key, value):
-    if key in ("persistent-apps", "persistent-others"):
-        return expand_dock(key, value)
     return decode_data(expand(value))
 
 
@@ -256,10 +202,7 @@ def command_apply(data, no_reload):
                 xml = plistlib.dumps(expand(expected), fmt=plistlib.FMT_XML).decode()
                 run(DEFAULTS, "write", domain, "AppleSymbolicHotKeys", "-dict-add", hotkey_id, xml)
             else:
-                value = desired_value(key, expected)
-                if key in ("persistent-apps", "persistent-others"):
-                    value = expand_dock(key, expected, domain_values(domain).get(key, []))
-                write_value(domain, key, value)
+                write_value(domain, key, desired_value(key, expected))
             changed.add(domain)
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
         write_error = error

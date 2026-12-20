@@ -2,21 +2,20 @@
 
 `config/macos/settings.json` is the public, user-level defaults ledger. It
 syncs keyboard repeat, pointer and trackpad behavior, input sources, symbolic
-hotkeys, Dock/menu bar/Mission Control/Stage Manager layout, desktop icons,
+hotkeys, menu bar/Mission Control/Stage Manager layout, desktop icons,
 Finder, Raycast plain preferences, and Super Easy Timer.
 
 Home Manager runs `macos-settings apply` during activation. Apply preserves
 plist types, merges symbolic hotkeys one ID at a time, reloads user settings,
 and restarts services only for domains it changed, so a no-drift apply leaves
-Dock, Finder, and SystemUIServer alone. A partial write failure reloads the
+Finder and SystemUIServer alone. A partial write failure reloads the
 domains already written,
 reports failure, and can be retried. Reload errors fail apply; killall's explicit
 "No matching processes" result means the service is not running and is harmless.
 `--no-reload` deliberately skips this step. Diff remains read-only.
 
-Dock folder paths own membership/order; existing arrangement, display, and
-stack-view fields survive list rewrites. New folders receive default display
-fields. File URLs escape literal percent/hash characters.
+The Dock (pinned apps, auto-hide, size) is deliberately not declared: each Mac
+keeps its own Dock.
 
 Use `macos-settings diff` for a read-only comparison. After changing settings
 in System Settings or an app, run `task capture`, inspect the diff, and commit

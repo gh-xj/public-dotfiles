@@ -46,24 +46,13 @@ class SettingsTests(unittest.TestCase):
             return subprocess.CompletedProcess(args, 2, b"", b"permission denied")
         return subprocess.CompletedProcess(args, 0, b"", b"")
 
-    def test_missing_dock_is_not_empty(self):
-        for key in ("persistent-apps", "persistent-others"):
-            with self.subTest(key=key):
-                data = copy.deepcopy(self.data)
-                data["domains"]["com.apple.dock"][key] = []
-                del self.live["com.apple.dock"][key]
-                self.assertTrue(any(row[1] == key for row in m.differences(data)))
-                m.command_apply(data, True)
-                self.assertEqual(m.differences(data), [])
-                self.assertEqual(self.live["com.apple.dock"][key], [])
-
     def test_partial_write_reloads_and_retry(self):
-        self.live["com.apple.dock"].pop("autohide")
+        self.live["com.apple.WindowManager"].pop("HideDesktop")
         self.live["com.apple.finder"].clear()
         self.fail_write = "com.apple.finder"
         with self.assertRaises(SystemExit):
             m.command_apply(self.data, False)
-        self.assertIn(("/usr/bin/killall", "Dock"), self.calls)
+        self.assertIn(("/usr/bin/killall", "SystemUIServer"), self.calls)
         self.fail_write = None
         m.command_apply(self.data, False)
         self.assertEqual(m.differences(self.data), [])
@@ -77,19 +66,9 @@ class SettingsTests(unittest.TestCase):
             return subprocess.CompletedProcess(args, 1 if args[0].endswith("killall") else 0,
                                                b"", b"No matching processes belonging to you were found")
         with patch.object(m, "run", side_effect=absent):
-            self.assertEqual(m.reload_domains({"com.apple.dock"}), [])
+            self.assertEqual(m.reload_domains({"com.apple.finder"}), [])
         self.fail_reload = "/usr/bin/killall"
-        self.assertTrue(m.reload_domains({"com.apple.dock"}))
-
-    def test_folder_presentation_and_url_roundtrip(self):
-        paths = ["/tmp/A#B", "/tmp/A%20B", "/tmp/A B"]
-        expected = [{"folder": p} for p in paths]
-        tiles = m.expand_dock("persistent-others", expected)
-        tiles[0]["tile-data"].update(arrangement=2, displayas=1, showas=3)
-        result = m.expand_dock("persistent-others", list(reversed(expected)), tiles)
-        self.assertEqual(m.normalize_dock("persistent-others", result), list(reversed(expected)))
-        self.assertEqual({k: result[-1]["tile-data"][k] for k in ("arrangement", "displayas", "showas")},
-                         dict(arrangement=2, displayas=1, showas=3))
+        self.assertTrue(m.reload_domains({"com.apple.finder"}))
 
     def test_capture_atomic_conflict_and_failure(self):
         with tempfile.TemporaryDirectory() as temp:
