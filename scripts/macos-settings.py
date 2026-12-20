@@ -88,12 +88,29 @@ def expand(value):
     return value
 
 
-def normalized(key, value):
-    return encode_data(value)
+def normalized(value):
+    # Apps can reserialize JSON stored as plist Data without changing its value.
+    if isinstance(value, bytes):
+        try:
+            decoded = json.loads(value.decode("utf-8"))
+            if isinstance(decoded, (dict, list)):
+                return json.dumps(decoded, sort_keys=True, separators=(",", ":"),
+                                  allow_nan=False).encode("utf-8")
+        except ValueError:
+            pass
+    if isinstance(value, list):
+        return [normalized(item) for item in value]
+    if isinstance(value, dict):
+        return {key: normalized(item) for key, item in value.items()}
+    return value
 
 
-def desired_value(key, value):
+def desired_value(value):
     return decode_data(expand(value))
+
+
+def matches(live, declared):
+    return normalized(expand(live)) == normalized(desired_value(declared))
 
 
 def write_value(domain, key, value):
@@ -115,10 +132,9 @@ def differences(data):
                     actual = actual_ids.get(hotkey_id, "<missing>")
                     if actual != expand(wanted):
                         drift.append((domain, f"{key}.{hotkey_id}", wanted, actual))
-            else:
-                actual = normalized(key, live[key]) if key in live else "<missing>"
-                if actual != expected:
-                    drift.append((domain, key, expected, actual))
+            elif key not in live or not matches(live[key], expected):
+                actual = encode_data(live[key]) if key in live else "<missing>"
+                drift.append((domain, key, expected, actual))
     return drift
 
 
@@ -149,7 +165,8 @@ def command_capture(data, path):
                     else:
                         missing.append(f"{domain}:{key}.{hotkey_id}")
             elif key in live:
-                declared[key] = normalized(key, live[key])
+                if not matches(live[key], declared[key]):
+                    declared[key] = encode_data(live[key])
             else:
                 missing.append(f"{domain}:{key}")
     if missing:
@@ -202,7 +219,7 @@ def command_apply(data, no_reload):
                 xml = plistlib.dumps(expand(expected), fmt=plistlib.FMT_XML).decode()
                 run(DEFAULTS, "write", domain, "AppleSymbolicHotKeys", "-dict-add", hotkey_id, xml)
             else:
-                write_value(domain, key, desired_value(key, expected))
+                write_value(domain, key, desired_value(expected))
             changed.add(domain)
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
         write_error = error

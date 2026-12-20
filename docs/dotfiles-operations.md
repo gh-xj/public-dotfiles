@@ -42,6 +42,13 @@ overlay declares its apps as `# setapp "Name"` comments. Rebuilds do not update 
 dependency updates are a separate reviewed change. The configured owner retains
 responsibility for its host selection and private data.
 
+In `config/macos/settings.json`, a value starting with `~/` is expanded for
+apply and compared against the same path in live settings. Capture preserves
+the portable spelling when the paths match. For settings that store a JSON
+object or array in plist Data, the comparison ignores object-key order and
+formatting while preserving array order. Capture keeps the declared bytes
+when the JSON values match.
+
 ## zsh vi mode
 
 Interactive zsh uses `zsh-vi-mode` by default. Run

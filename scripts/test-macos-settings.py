@@ -3,6 +3,7 @@
 import copy
 import importlib.util
 import json
+import os
 import plistlib
 import subprocess
 import sys
@@ -20,7 +21,7 @@ spec.loader.exec_module(m)
 class SettingsTests(unittest.TestCase):
     def setUp(self):
         self.data = m.load(m.DEFAULT_DATA)
-        self.live = {d: {k: m.desired_value(k, v) for k, v in keys.items()}
+        self.live = {d: {k: m.desired_value(v) for k, v in keys.items()}
                      for d, keys in self.data["domains"].items()}
         self.calls = []
         self.fail_write = None
@@ -28,6 +29,9 @@ class SettingsTests(unittest.TestCase):
         self.mock = patch.object(m, "run", side_effect=self.run_command)
         self.mock.start()
         self.addCleanup(self.mock.stop)
+        running = patch.object(m, "app_running", return_value=False)
+        running.start()
+        self.addCleanup(running.stop)
 
     def run_command(self, *args, **kwargs):
         self.calls.append(args)
@@ -60,6 +64,57 @@ class SettingsTests(unittest.TestCase):
     def test_no_drift_apply_skips_reload(self):
         m.command_apply(self.data, False)
         self.assertFalse(any(c[0] in (m.ACTIVATE_SETTINGS, "/usr/bin/killall") for c in self.calls))
+
+    def test_home_relative_values_converge_and_capture_preserves_declaration(self):
+        domain, key = "example.settings", "command"
+        relative = "~/bin/tool"
+        data = {"version": 1, "domains": {domain: {key: relative}}}
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, HOME=temp):
+            path = Path(temp) / "settings.json"
+            path.write_text(json.dumps(data))
+            expanded = temp + "/bin/tool"
+            for current in (relative, expanded):
+                with self.subTest(current=current):
+                    self.live[domain] = {key: current}
+                    self.assertEqual(m.differences(data), [])
+                    m.command_capture(data, path)
+                    self.assertEqual(m.load(path), data)
+
+            different = temp + "/bin/other"
+            self.live[domain][key] = different
+            self.assertEqual(m.differences(data), [(domain, key, relative, different)])
+            m.command_apply(data, True)
+            self.assertEqual(self.live[domain][key], expanded)
+            self.assertEqual(m.differences(data), [])
+
+    def test_json_data_ignores_key_order_but_preserves_array_order(self):
+        domain, key = "example.settings", "modes"
+        original = b'[{"name":"first","enabled":true}, {"name":"second"}]'
+        reordered_keys = b'[{"enabled":true,"name":"first"},{"name":"second"}]'
+        reordered_modes = b'[{"name":"second"},{"enabled":true,"name":"first"}]'
+        declared = m.encode_data(original)
+        data = {"version": 1, "domains": {domain: {key: declared}}}
+        self.live[domain] = {key: reordered_keys}
+
+        self.assertEqual(m.differences(data), [])
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "settings.json"
+            path.write_text(json.dumps(data))
+            m.command_capture(data, path)
+            self.assertEqual(m.load(path), data)
+            self.live[domain][key] = reordered_modes
+            self.assertEqual(m.differences(data), [(domain, key, declared, m.encode_data(reordered_modes))])
+            m.command_capture(data, path)
+            self.assertEqual(m.load(path)["domains"][domain][key], m.encode_data(reordered_modes))
+
+    def test_non_json_data_is_compared_byte_for_byte(self):
+        domain, key = "example.settings", "opaque"
+        original = m.encode_data(b"\xff\x00")
+        data = {"version": 1, "domains": {domain: {key: original}}}
+        self.live[domain] = {key: b"\xff\x00"}
+        self.assertEqual(m.differences(data), [])
+        self.live[domain][key] = b"\xff\x01"
+        self.assertEqual(m.differences(data), [(domain, key, original, m.encode_data(b"\xff\x01"))])
 
     def test_killall_absent_is_success_other_errors_fail(self):
         def absent(*args, **kwargs):
