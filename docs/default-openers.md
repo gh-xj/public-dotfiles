@@ -1,7 +1,7 @@
 # Default File Openers
 
 The public source of truth is `config/macos/default-openers.duti`:
-`.md` and `.markdown` use Typora, and PDF uses macOS Preview. The policy contains
+PDF uses macOS Preview. Markdown is deliberately not declared: which editor opens it is a per-Mac choice. The policy contains
 only bundle IDs and extensions, so it works across usernames and application
 install locations. Other file types retain their current macOS defaults.
 
@@ -17,6 +17,3 @@ state directly with `duti -x md` or `duti -x pdf`.
 For an extension no app declares, duti's own lookup can yield a dynamic UTI
 that LaunchServices rejects. Read the one macOS assigns with
 `mdls -name kMDItemContentType FILE` and pass it as `duti -s BUNDLE_ID dyn.... all`.
-
-Typora's license, purchase account and activation state remain private and
-app-owned. They are not part of the public policy or the bootstrap.
