@@ -271,9 +271,24 @@ setup_atuin() {
     fi
 }
 
-setup_plugins() {
-    typeset -g _XJ_KEYBINDINGS_READY=0
-    typeset -g ZSH_AUTOSUGGEST_USE_ASYNC=true
+_xj_native_vi_cursor() {
+    case "$KEYMAP" in
+        vicmd) print -rn -- $'\e[2 q' ;;
+        main|viins) print -rn -- $'\e[5 q' ;;
+    esac
+}
+
+setup_zsh_vi_mode() {
+    if [[ "${XJ_ZSH_VI_IMPL:-plugin}" == native ]]; then
+        bindkey -v
+        KEYTIMEOUT=1
+        autoload -Uz add-zle-hook-widget
+        add-zle-hook-widget keymap-select _xj_native_vi_cursor
+        add-zle-hook-widget line-init _xj_native_vi_cursor
+        setup_keybindings
+        return 0
+    fi
+
     export ZVM_CURSOR_STYLE_ENABLED=true
     export ZVM_INIT_MODE=sourcing
 
@@ -293,13 +308,18 @@ setup_plugins() {
         ZVM_OPPEND_MODE_CURSOR=$ZVM_CURSOR_BLINKING_UNDERLINE
     }
 
-    _load_zsh_plugin_paths
-
     _source_zsh_file "${XJ_ZSH_VI_MODE_PLUGIN:-}" || _source_zsh_plugin \
         "zsh-vi-mode/zsh-vi-mode.plugin.zsh" \
         "zsh-vi-mode/zsh-vi-mode.zsh" \
         "jeffreytse---zsh-vi-mode/zsh-vi-mode.plugin.zsh" \
         "jeffreytse---zsh-vi-mode/zsh-vi-mode.zsh"
+}
+
+setup_plugins() {
+    typeset -g _XJ_KEYBINDINGS_READY=0
+    typeset -g ZSH_AUTOSUGGEST_USE_ASYNC=true
+    _load_zsh_plugin_paths
+    setup_zsh_vi_mode
 
     setup_fzf
     setup_atuin
@@ -364,8 +384,7 @@ setup_plugins() {
 # --- Keybindings + utils (was 40-interactive.zsh) ---
 #
 # Custom key bindings
-# NOTE: This function is called AFTER vi-mode loads (see zvm_after_init_commands below)
-# to prevent vi-mode from overriding our custom keybindings
+# Initialize after the vi keymaps so the custom bindings are retained.
 setup_keybindings() {
     (( ${_XJ_KEYBINDINGS_READY:-0} )) && return 0
     typeset -g _XJ_KEYBINDINGS_READY=1
@@ -392,7 +411,9 @@ setup_keybindings() {
     bindkey '^g' run_lazygit_widget
 
     # Fix cursor shape on startup - set to beam cursor for insert mode.
-    [[ -t 1 ]] && print -n '\e[5 q'
+    if [[ -t 1 ]]; then
+        print -n '\e[5 q'
+    fi
 }
 
 # Utility functions and tools

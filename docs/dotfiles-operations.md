@@ -42,6 +42,16 @@ overlay declares its apps as `# setapp "Name"` comments. Rebuilds do not update 
 dependency updates are a separate reviewed change. The configured owner retains
 responsibility for its host selection and private data.
 
+## zsh vi mode
+
+Interactive zsh uses `zsh-vi-mode` by default. Run
+`XJ_ZSH_VI_IMPL=native zsh -i` to try zsh's built-in vi mode in one shell.
+It uses a 10 ms timeout for ambiguous key sequences, keeps Atuin search and
+async suggestions, and sends DECSCUSR block and beam cursor sequences when the
+keymap changes. Cursor shape depends on terminal support.
+Run `XJ_ZSH_VI_IMPL=plugin zsh -i` to start a shell with the default plugin,
+or exit the trial shell to return to the parent shell.
+
 ## Package and app updates
 
 Update Nix packages and mise tools through reviewed pin changes. Homebrew
