@@ -113,7 +113,13 @@ shadows `claude` on PATH, runs the real binary on a PTY with
 NORMAL. It follows Esc input and the `-- INSERT --`/`-- NORMAL --` status row
 (confirmed with `rex capture`; a failed capture keeps the guess). Non-interactive
 calls, `-p`, `--version`, `--help`, `--bg` and subcommands go straight to the
-real binary. `CLAUDE_CURSOR_SHAPE=0` disables it.
+real binary. `CLAUDE_CURSOR_SHAPE=0` disables cursor shaping.
+
+When `TERM_PROGRAM=rex`, both launch paths default
+`CLAUDE_CODE_FORCE_TERMINAL_IMAGES` and `CLAUDE_CODE_NO_FLICKER` to `1`.
+The first enables Claude Code's terminal images and the second selects its
+full-screen renderer. Set either variable to `0` before invoking `claude`
+to opt out of that setting.
 
 Rejected: a status-line `vim.mode` badge (300 ms debounce plus 186-275 ms script
 time under load, about 0.5 s lag; built and reverted), the undocumented native

@@ -6,7 +6,10 @@ cursor shape cannot show INSERT versus NORMAL. Inside a Rex pane this wrapper
 runs the real binary on a PTY with CLAUDE_CODE_NATIVE_CURSOR=1 and injects a
 bar (CSI 6 q) for INSERT or a block (CSI 2 q) for NORMAL.
 
-Environment: CLAUDE_CURSOR_SHAPE=0 disables it; CLAUDE_CURSOR_SHAPE_DEBUG=FILE
+Both launch paths default to terminal images and full-screen rendering when
+TERM_PROGRAM=rex. Existing Claude environment values take precedence.
+
+Environment: CLAUDE_CURSOR_SHAPE=0 disables cursor shaping; CLAUDE_CURSOR_SHAPE_DEBUG=FILE
 appends a log; CLAUDE_CURSOR_SHAPE_REAL_BIN overrides the real binary.
 """
 import errno
@@ -79,6 +82,14 @@ def should_wrap(args, env=None, interactive=None):
     if any(arg in PASSTHROUGH_FLAGS for arg in args):
         return False
     return not (args and not args[0].startswith("-") and args[0] in SUBCOMMANDS)
+
+
+def claude_environment():
+    env = os.environ.copy()
+    if env.get("TERM_PROGRAM", "").lower() == "rex":
+        env.setdefault("CLAUDE_CODE_FORCE_TERMINAL_IMAGES", "1")
+        env.setdefault("CLAUDE_CODE_NO_FLICKER", "1")
+    return env
 
 
 class OutputState:
@@ -228,7 +239,9 @@ def spawn(real, args, slave):
             os.dup2(slave, fd)
         if slave > 2:
             os.close(slave)
-        os.execve(real, ["claude", *args], dict(os.environ, CLAUDE_CODE_NATIVE_CURSOR="1"))
+        env = claude_environment()
+        env["CLAUDE_CODE_NATIVE_CURSOR"] = "1"
+        os.execve(real, ["claude", *args], env)
     except BaseException as error:
         try:
             os.write(2, f"claude-shape: exec failed: {error}\n".encode())
@@ -401,7 +414,7 @@ def main():
         sys.stderr.write("claude-shape: cannot find the real claude binary\n")
         return 127
     if not should_wrap(args):
-        os.execv(real, ["claude", *args])
+        os.execve(real, ["claude", *args], claude_environment())
     return proxy(real, args)
 
 

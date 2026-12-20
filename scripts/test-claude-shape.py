@@ -31,6 +31,35 @@ class ShouldWrap(unittest.TestCase):
         self.assertTrue(shape.should_wrap(["--resume", "mcp"], REX, True))
 
 
+class ClaudeEnvironment(unittest.TestCase):
+    def test_rex_defaults_leave_parent_environment_unchanged(self):
+        with mock.patch.dict(os.environ, {"TERM_PROGRAM": "Rex"}, clear=True):
+            self.assertEqual(shape.claude_environment(), {
+                "TERM_PROGRAM": "Rex",
+                "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1",
+                "CLAUDE_CODE_NO_FLICKER": "1",
+            })
+            self.assertEqual(dict(os.environ), {"TERM_PROGRAM": "Rex"})
+
+    def test_explicit_opt_out_and_other_terminals(self):
+        for env in ({}, {"TERM_PROGRAM": "ghostty"}, {"TERM_PROGRAM": "tmux"},
+                    {"TERM_PROGRAM": "rex", "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "0",
+                     "CLAUDE_CODE_NO_FLICKER": "0"}):
+            with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(shape.claude_environment(), env)
+
+    def test_passthrough_exec_gets_rex_defaults(self):
+        env = dict(REX, TERM_PROGRAM="rex", CLAUDE_CURSOR_SHAPE="0")
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(shape.sys, "argv", ["claude", "--version"]), \
+                mock.patch.object(shape, "real_binary", return_value="/bin/claude"), \
+                mock.patch.object(shape.os, "execve", side_effect=SystemExit(0)) as execute:
+            with self.assertRaises(SystemExit):
+                shape.main()
+        execute.assert_called_once_with("/bin/claude", ["claude", "--version"], dict(
+            env, CLAUDE_CODE_FORCE_TERMINAL_IMAGES="1", CLAUDE_CODE_NO_FLICKER="1"))
+
+
 class ScanInput(unittest.TestCase):
     def test_kitty_keys(self):
         self.assertEqual(shape.scan_input(b"\x1b[27u"), (True, False))
