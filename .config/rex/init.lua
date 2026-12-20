@@ -76,32 +76,42 @@ rex.bind("shift+cmd+c", "copy_enter")
 -- such as the Claude Code TUI there is no scrollback, so forward PageUp/PageDown to
 -- the program instead of entering copy mode.
 -- A GUI-launched Rex server may lack ~/.local/bin on PATH, so resolve the CLI once.
--- Build the candidate list with table.insert: a nil REX_CLI would leave a hole at index 1
--- and make ipairs stop immediately.
 local rex_cli_path
 local function rex_cli()
   if rex_cli_path then return rex_cli_path end
   local candidates = {}
-  local home = os.getenv("HOME") or ""
-  if os.getenv("REX_CLI") then table.insert(candidates, os.getenv("REX_CLI")) end
-  table.insert(candidates, home .. "/.local/bin/rex")
+  local override = os.getenv("REX_CLI")
+  if override and override ~= "" then table.insert(candidates, override) end
+  local home = os.getenv("HOME")
+  if home and home ~= "" then table.insert(candidates, home .. "/.local/bin/rex") end
   table.insert(candidates, "/opt/homebrew/bin/rex")
   table.insert(candidates, "/usr/local/bin/rex")
-  for _, c in ipairs(candidates) do
-    if rex.exec({ "/bin/sh", "-c", 'test -x "$1"', "sh", c }).ok then
-      rex_cli_path = c
-      return c
+  for _, candidate in ipairs(candidates) do
+    local probe = rex.exec({ "/bin/sh", "-c", 'test -x "$1"', "rex-cli", candidate })
+    if probe and probe.ok then
+      rex_cli_path = candidate
+      return rex_cli_path
     end
   end
-  return "rex"
+  rex_cli_path = "rex"
+  return rex_cli_path
+end
+local function run_rex(command, ...)
+  local result, err = rex.exec({ rex_cli(), command, ... })
+  if not result then error("rex " .. command .. ": " .. tostring(err), 0) end
+  if not result.ok then
+    local detail = result.stderr ~= "" and result.stderr or ("exit " .. result.code)
+    error("rex " .. command .. ": " .. detail, 0)
+  end
+  return result.stdout
 end
 local function in_alt_screen(block_id)
-  local r = rex.exec({ rex_cli(), "do", "com.superlogical.terminal.modes", "-b", block_id })
-  return r.ok and r.stdout:find('"screen":"alternate"', 1, true) ~= nil
+  local modes = run_rex("do", "com.superlogical.terminal.modes", "-b", block_id)
+  return modes:find('"screen":"alternate"', 1, true) ~= nil
 end
 rex.action{ name = "page_up", title = "Page Up (copy mode or forward to app)", run = function(ctx)
   if in_alt_screen(ctx.block_id) then
-    rex.exec({ rex_cli(), "send-key", "-b", ctx.block_id, "pageup" })
+    run_rex("send-key", "-b", ctx.block_id, "pageup")
   else
     rex.client.queue("pane.copy_mode.enter")
     rex.client.queue("client.mode.enter", { name = "vimcopy" })
@@ -110,7 +120,7 @@ rex.action{ name = "page_up", title = "Page Up (copy mode or forward to app)", r
 end }
 rex.action{ name = "page_down", title = "Page Down (forward to app)", run = function(ctx)
   if in_alt_screen(ctx.block_id) then
-    rex.exec({ rex_cli(), "send-key", "-b", ctx.block_id, "pagedown" })
+    run_rex("send-key", "-b", ctx.block_id, "pagedown")
   end
 end }
 rex.bind("ctrl+s>ctrl+u", "page_up")
@@ -127,9 +137,23 @@ rex.bind("vimcopy/shift+k", "pane.copy_mode.move", { to = "up", count = 5 })
 -- fzf URL picker (tmux-fzf-url: prefix + u). Opens a split below, fzf-selects URLs
 -- from the source pane's screen + scrollback, `open`s them, split closes on exit.
 rex.action{ name = "fzf_url", title = "Pick URL from Pane (fzf)", run = function(ctx)
-  local r = rex.exec({ rex_cli(), "split", "-b", ctx.block_id, "--split=below", "--ratio=40", "--",
-                       os.getenv("HOME") .. "/.config/rex/fzf-url.sh", ctx.block_id })
-  if not r.ok then error("fzf_url: rex split failed: " .. tostring(r.stderr)) end
+  local source_block = ctx.block_id or rex.block_id
+  if not source_block then error("fzf_url: no source block", 0) end
+  local script = os.getenv("HOME") .. "/.config/rex/fzf-url.sh"
+  local split, err = rex.session.new_split{
+    anchor_id = source_block,
+    direction = "vertical",
+    side = "after",
+    ratio = 0.6, -- The source (top) block gets 60%.
+    focus = true,
+    layout = rex.layout.block{
+      flavor = "com.superlogical.terminal.shell",
+      label = "fzf-url",
+      options = { command = { script, source_block } },
+    },
+  }
+  if err then error("fzf_url: " .. err, 0) end
+  return split
 end }
 rex.bind("ctrl+s>u", "fzf_url")
 

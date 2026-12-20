@@ -53,9 +53,9 @@ Claude Code's own session records.
   (`--unwrap` joins soft wraps only). The picker is a stopgap for tmux's
   `fzf-url`; the intended fix is an official Rex mechanism (a URL picker or
   link-detection action that understands the alternate screen), not more
-  scripting here. Until then use terminal click / cmd+click. A GUI-launched
-  Rex server may have a minimal PATH, so `init.lua` resolves the CLI itself
-  (`$REX_CLI`, `~/.local/bin`, Homebrew) and `fzf-url.sh` extends PATH.
+  scripting here. Until then use terminal click / cmd+click. The action opens
+  a focused split below the source pane through Rex's session API. The picker
+  script extends PATH before calling the CLI to capture the source pane.
 - **Copy mode does not freeze.** Rex copy mode keeps following live output
   that scrolls the screen, and no setting for freezing it was found in
   `rex actions` or `rex api list`.
@@ -63,7 +63,9 @@ Claude Code's own session records.
   inside the alternate screen (no scrollback). `Ctrl-s Ctrl-u` / `Ctrl-s Ctrl-d`
   therefore check `com.superlogical.terminal.modes` and forward PageUp/PageDown
   to the program in an alt-screen pane (verified with the Claude Code TUI), and
-  use copy mode otherwise. An official Rex "scroll the app" action would
+  use copy mode otherwise. The Lua action resolves the Rex CLI for GUI
+  launches with a minimal PATH and reports terminal-mode and key-send errors.
+  An official Rex "scroll the app" action would
   replace this wrapper.
 - **Copying earlier Claude Code history.** Rex copy mode sees only the visible
   rows in the alternate screen. Workaround (verified): press `Ctrl-o` in Claude
