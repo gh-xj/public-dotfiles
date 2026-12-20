@@ -10,6 +10,8 @@
 
 Never rename a Rex window or tab for agent identity. Once intent is clear, Codex runs `agent-pane-title set "Codex · <short task name>"`, which renames its Rex block, and updates it only when scope changes.
 
+对 owner 指某个 pane 时，写屏幕上看得到的位置 `<session 标签> › <窗口序号>:<窗口标签>「<block 标题>」`。用 `rex whoami --json` 定位当前 pane，再用 `rex window list --json` 读取 session 标签、窗口和 block。窗口序号按 `windows[]` 的顺序从 1 开始。block 无标题时省略标题，工具 ID 仅在需要时附在括号里。
+
 ## Harness
 
 Agents keep getting stronger. Keep the harness (instructions, skills, hooks, scripts) generic, thin and minimal so it does not become a liability with the next model generation. Before adding something, ask whether the model can do it itself, or whether it can be deleted or merged into an existing mechanism; keep only what the model cannot do or would get costly wrong. Bring trimming, refactoring and convergence proposals to the owner via a questionnaire stating each option's risk, rollback and ownership.
