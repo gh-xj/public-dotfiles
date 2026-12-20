@@ -140,8 +140,8 @@ env -i HOME="$HOME" USER="$USER" /bin/zsh -lc '
 
 Expected: `public dotfiles check passed`, `command provenance: ... 0 issue(s)`,
 and no drift failures. `task doctor` also prints one informational line from a
-read-only `brew bundle cleanup` listing (no `--force`) against the merged
-Brewfiles: formulae no declared entry needs, including orphaned dependencies.
+read-only dependency check. It compares installed Homebrew runtime dependency
+metadata with all supplied Brewfiles to flag formulae outside the declared graph.
 The app ledger audit only compares requested installs, so it cannot see these.
 The line never changes the exit status. Also verify the intentional providers:
 

@@ -8,7 +8,6 @@ import plistlib
 import re
 import shutil
 import subprocess
-import tempfile
 from typing import NamedTuple
 
 SYSTEM_DIRS = {"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
@@ -203,13 +202,14 @@ LEDGER_PATTERNS = {
 }
 
 
-def app_ledger(brewfiles):
+def app_ledger(brewfiles, *, qualified=False):
     ledger = {kind: set() for kind in LEDGER_PATTERNS}
     for brewfile in brewfiles:
         for line in brewfile.read_text().splitlines():
             for kind, pattern in LEDGER_PATTERNS.items():
                 if match := re.match(pattern, line):
-                    ledger[kind].add(match.group(1).rsplit("/", 1)[-1])
+                    name = match.group(1)
+                    ledger[kind].add(name if qualified else name.rsplit("/", 1)[-1])
     return ledger
 
 
@@ -234,23 +234,58 @@ def installed_apps(brew, mas, setapp_dir):
 
 
 def dependency_leftovers(brew, brewfiles):
-    """Informational: formulae installed only as dependencies that nothing declared needs now.
+    """Find installed formulae outside the declared runtime dependency graph."""
+    result = query([brew, "info", "--json=v2", "--installed"],
+                   env={**os.environ, "HOMEBREW_NO_AUTO_UPDATE": "1"})
+    if result.returncode:
+        return [], "brew info --installed failed"
+    try:
+        inventory = json.loads(result.stdout)
+        ledger = app_ledger(brewfiles, qualified=True)
+        formulae = {}
+        formula_names = {}
+        for formula in inventory["formulae"]:
+            name = formula["full_name"]
+            tap = formula["tap"]
+            formulae[name] = {
+                dependency["full_name"]
+                for keg in formula["installed"]
+                for dependency in keg["runtime_dependencies"] or []
+            }
+            for spelling in (formula["name"], *formula["aliases"], *formula["oldnames"]):
+                for key in (spelling, f"{tap}/{spelling}"):
+                    formula_names.setdefault(key, set()).add(name)
 
-    Read-only: `brew bundle cleanup` without --force only lists. audit_apps compares
-    requested installs (`brew leaves --installed-on-request`) with the ledger; this
-    walks the dependency graph of the merged ledger, so it also sees orphaned deps.
-    """
-    with tempfile.TemporaryDirectory() as tmp:
-        merged = Path(tmp) / "Brewfile"
-        merged.write_text("\n".join(file.read_text() for file in brewfiles) + "\n")
-        result = subprocess.run([brew, "bundle", "cleanup", f"--file={merged}"], capture_output=True, text=True, timeout=120)
-    names, listing = [], False
-    for line in result.stdout.splitlines():
-        if line.startswith("Would uninstall"):
-            listing = line.startswith("Would uninstall formulae")
-        elif listing and line.strip():
-            names.append(line.strip())
-    return names, None if names or result.returncode in (0, 1) else "brew bundle cleanup failed"
+        casks = {}
+        cask_names = {}
+        for cask in inventory["casks"]:
+            name = cask["full_token"]
+            casks[name] = cask["depends_on"] or {}
+            for spelling in (cask["token"], *cask["old_tokens"]):
+                for key in (spelling, f'{cask["tap"]}/{spelling}'):
+                    cask_names.setdefault(key, set()).add(name)
+
+        pending_casks = set(ledger["cask"])
+        pending_formulae = set(ledger["brew"])
+        visited_casks = set()
+        while pending_casks:
+            token = pending_casks.pop()
+            matches = {token} if token in casks else cask_names.get(token, set())
+            for name in matches - visited_casks:
+                visited_casks.add(name)
+                pending_casks.update(casks[name].get("cask", ()))
+                pending_formulae.update(casks[name].get("formula", ()))
+
+        reachable = set()
+        while pending_formulae:
+            token = pending_formulae.pop()
+            matches = {token} if token in formulae else formula_names.get(token, set())
+            for name in matches - reachable:
+                reachable.add(name)
+                pending_formulae.update(formulae[name])
+    except (KeyError, TypeError, ValueError, OSError):
+        return [], "could not read installed Homebrew dependency metadata"
+    return sorted(formulae.keys() - reachable), None
 
 
 def duplicate_apps(app_dirs):

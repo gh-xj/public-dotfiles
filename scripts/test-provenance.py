@@ -127,11 +127,39 @@ with tempfile.TemporaryDirectory(prefix="provenance-") as tmp:
     assert provenance.duplicate_apps([apps, setapp_apps, base / "missing"]) == sorted([
         tuple(sorted((str(apps / "Timing.app"), str(setapp_apps / "Timing.app")))),
         tuple(sorted((str(apps / "Yoink Helper.app"), str(setapp_apps / "Yoink.app"))))])
-    fake = base / "brew-cleanup"
-    fake.write_text('#!/bin/sh\ncase "$*" in *--force*|*--zap*) exit 9;; esac\n'
-                    'grep -q duti "${3#--file=}" || exit 8\n'
-                    'printf "Would uninstall formulae:\\nlibmtp\\nopenssl@3\\nWould uninstall casks:\\nzed\\n'
-                    'Run `brew bundle cleanup --force` to make these changes.\\n"\n')
-    fake.chmod(0o755)
-    assert provenance.dependency_leftovers(str(fake), [brewfile, overlay]) == (["libmtp", "openssl@3"], None)
+
+    def formula(name, *, tap="homebrew/core", aliases=(), dependencies=()):
+        full_name = name if tap == "homebrew/core" else f"{tap}/{name}"
+        return {"name": name, "full_name": full_name, "tap": tap, "aliases": aliases, "oldnames": [],
+                "installed": [{"runtime_dependencies": [{"full_name": dep} for dep in dependencies]}]}
+
+    brewfile.write_text('brew "example/tap/duti-old"\ncask "zed"\n')
+    inventory = {
+        "formulae": [
+            formula("duti", tap="example/tap", aliases=["duti-old"], dependencies=["libassuan"]),
+            formula("duti", tap="other/tap"),
+            formula("libassuan", dependencies=["libgpg-error"]),
+            formula("libgpg-error"),
+            formula("libmtp"),
+            formula("imsg", tap="steipete/tap"),
+            formula("zed-runtime"),
+        ],
+        "casks": [
+            {"token": "zed", "full_token": "zed", "tap": "homebrew/cask",
+             "old_tokens": [], "depends_on": {"cask": ["zed-helper"]}},
+            {"token": "zed-helper", "full_token": "zed-helper", "tap": "homebrew/cask",
+             "old_tokens": [], "depends_on": {"formula": ["zed-runtime"]}},
+        ],
+    }
+    with patch.object(provenance, "query", return_value=provenance.subprocess.CompletedProcess(
+            [], 0, json.dumps(inventory), "")) as probe:
+        assert provenance.dependency_leftovers("/fake/brew", [brewfile, overlay]) == (
+            ["libmtp", "other/tap/duti"], None)
+        probe.assert_called_once()
+        assert probe.call_args.args == (["/fake/brew", "info", "--json=v2", "--installed"],)
+        assert probe.call_args.kwargs["env"]["HOMEBREW_NO_AUTO_UPDATE"] == "1"
+    with patch.object(provenance, "query", return_value=provenance.subprocess.CompletedProcess(
+            [], 0, "{}", "")):
+        assert provenance.dependency_leftovers("/fake/brew", [brewfile, overlay]) == (
+            [], "could not read installed Homebrew dependency metadata")
 print("managed command and app provenance fixtures passed")
