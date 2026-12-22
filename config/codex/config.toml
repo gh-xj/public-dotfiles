@@ -2,6 +2,11 @@
 # trust, auth, and runtime state in the private repo or live home directory.
 personality = "pragmatic"
 
+# The shared app-server daemon runs hooks without the pane's terminal and keeps the
+# starting pane's REX_BLOCK, so Rex cannot resume or identify daemon sessions.
+[features]
+daemon_auto_start = false
+
 [tui]
 vim_mode_default = true
 theme = "catppuccin-latte"
