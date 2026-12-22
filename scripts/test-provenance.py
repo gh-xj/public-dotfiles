@@ -73,6 +73,20 @@ with tempfile.TemporaryDirectory(prefix="provenance-") as tmp:
         _, behind, notices = provenance.audit(home, profile, [brewfile], mise, reversed_path, overlaps)
         assert provenance.Finding("node [mise]", "owner mismatch", ("homebrew",)) in behind
         assert provenance.Finding("node [mise]", "inactive-shim", ("mise",)) in notices
+    cargo_bin = home / ".cargo/bin"
+    cargo_bin.mkdir(parents=True)
+    executable(cargo_bin / "rustc")
+    rust = base / "rust.toml"
+    rust.write_text('[tools]\nrust = "1"\n')
+    def rust_findings():
+        found = provenance.audit(home, profile, [brewfile], rust,
+                                 os.pathsep.join((str(cargo_bin), str(profile / "home-path/bin"))))[1]
+        return [f for f in found if f.label == "rustc [mise]"]
+    mise_script = mise_binary.read_text()
+    assert rust_findings() == [provenance.Finding("rustc [mise]", "owner mismatch", ("legacy-ecosystem",))]
+    mise_binary.write_text(mise_script.replace(f'target="{installed_node}/$3"', f'target="{cargo_bin}/$3"'))
+    assert not rust_findings()
+    mise_binary.write_text(mise_script)
     local = home / ".local/bin"
     local.mkdir(parents=True)
     executable(local / "task")

@@ -363,6 +363,11 @@ def audit(home, profile, brewfiles, mise_config, path_value, overlaps=None):
                 # The managed user-local launcher and profile entry are one provider.
                 if owner == "home-manager" and (profile / "home-path/bin" / command).is_file():
                     target = profile / "home-path/bin" / command
+            # mise's rust backend is rustup, so the commands it selects live in ~/.cargo/bin.
+            if (owner == "legacy-ecosystem" and "mise" in owners and command in MISE_COMMANDS["rust"]
+                    and target.parent == home / ".cargo/bin"
+                    and resolve_shim(mise, command, home, path_value)[0] == target):
+                owner = "mise"
             identity = target.resolve()
             if identity not in targets:
                 targets.add(identity)
