@@ -44,11 +44,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-guard prompt"
+            "command": "\"$HOME/.local/bin/agent-guard\" prompt"
           },
           {
             "type": "command",
-            "command": "agent-sendmessage-guard drain"
+            "command": "\"$HOME/.local/bin/agent-sendmessage-guard\" drain"
           }
         ]
       }
@@ -58,11 +58,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-session claude start"
+            "command": "\"$HOME/.local/bin/agent-session\" claude start"
           },
           {
             "type": "command",
-            "command": "agent-guard session-start"
+            "command": "\"$HOME/.local/bin/agent-guard\" session-start"
           }
         ]
       }
@@ -72,7 +72,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-session claude end"
+            "command": "\"$HOME/.local/bin/agent-session\" claude end"
           }
         ]
       }
@@ -82,7 +82,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-guard pre-tool"
+            "command": "\"$HOME/.local/bin/agent-guard\" pre-tool"
           }
         ]
       },
@@ -91,7 +91,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-sendmessage-guard pre-tool"
+            "command": "\"$HOME/.local/bin/agent-sendmessage-guard\" pre-tool"
           }
         ]
       }
@@ -102,7 +102,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-guard post-edit"
+            "command": "\"$HOME/.local/bin/agent-guard\" post-edit"
           }
         ]
       }

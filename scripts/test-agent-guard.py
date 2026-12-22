@@ -30,7 +30,8 @@ DAY = 86400
 for name, event in (("claude", "claude"), ("codex", "codex")):
     path = "config/claude/settings.json" if name == "claude" else "config/codex/hooks.json"
     commands = [h["command"] for entry in json.loads((repo / path).read_text())["hooks"]["SessionStart"] for h in entry["hooks"]]
-    assert commands == [f"agent-session {event} start", "agent-guard session-start"], commands
+    bin_dir = '"$HOME/.local/bin/'
+    assert commands == [f'{bin_dir}agent-session" {event} start', f'{bin_dir}agent-guard" session-start'], commands
 print("Claude and Codex run agent-guard session-start after agent-session")
 
 assert guard.masks_gate_status("task check | tail -40")

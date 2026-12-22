@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-guard prompt"
+            "command": "\"$HOME/.local/bin/agent-guard\" prompt"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-guard pre-tool"
+            "command": "\"$HOME/.local/bin/agent-guard\" pre-tool"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-guard post-edit"
+            "command": "\"$HOME/.local/bin/agent-guard\" post-edit"
           }
         ]
       }
@@ -35,11 +35,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-session codex start"
+            "command": "\"$HOME/.local/bin/agent-session\" codex start"
           },
           {
             "type": "command",
-            "command": "agent-guard session-start"
+            "command": "\"$HOME/.local/bin/agent-guard\" session-start"
           }
         ]
       }
@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agent-session codex end"
+            "command": "\"$HOME/.local/bin/agent-session\" codex end"
           }
         ]
       }

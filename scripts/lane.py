@@ -293,9 +293,9 @@ def wait_registered(block, old):
 
 
 def command(argv):
-    """Absolute program path so a fresh pane needs no shell rc to find it."""
+    """A login shell gives the pane the user's PATH (hooks and tools need it); the Rex server's is bare."""
     exe = shutil.which(argv[0]) or die("%s not found on PATH" % argv[0])
-    return [exe, *argv[1:]]
+    return ["/bin/zsh", "-lc", 'exec "$@"', "zsh", exe, *argv[1:]]
 
 
 def place(a, name, cwd, argv, rows, replacing=None):

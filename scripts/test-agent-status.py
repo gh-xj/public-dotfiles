@@ -17,7 +17,8 @@ for config in (claude, codex):
     assert "agent-workmux-status" not in json.dumps(config), "block status comes from Rex, not a Workmux hook"
 for config, provider in ((claude, "claude"), (codex, "codex")):
     commands = {h["command"] for entries in config["hooks"].values() for e in entries for h in e["hooks"]}
-    assert {"agent-session %s start" % provider, "agent-session %s end" % provider} <= commands
+    hook = '"$HOME/.local/bin/agent-session" %s %s'  # absolute: a pane with a bare PATH must still run it
+    assert {hook % (provider, "start"), hook % (provider, "end")} <= commands
 
 if not shutil.which("rex"):
     print("skip: rex is not installed")
