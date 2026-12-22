@@ -216,6 +216,9 @@ with tempfile.TemporaryDirectory(prefix="apps-task-") as tmp:
     drift = fake / "scripts/verify-home-drift.sh"
     drift.write_text("#!/bin/sh\nexit 0\n")
     drift.chmod(0o700)
+    rex_state = fake / "scripts/verify-rex-state.sh"
+    rex_state.write_text("#!/bin/sh\nexit 0\n")
+    rex_state.chmod(0o700)
     python = fake / "python3"
     python.write_text('#!/bin/sh\n[ "$HOMEBREW_NO_AUTO_UPDATE" = 1 ]\n')
     python.chmod(0o700)

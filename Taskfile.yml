@@ -41,6 +41,7 @@ tasks:
         status=0
         python3 scripts/public-control.py doctor --live {{if .OVERLAY_DIR}}--overlay "{{.OVERLAY_DIR}}"{{end}} || status=1
         scripts/verify-home-drift.sh || status=1
+        scripts/verify-rex-state.sh || status=1
         python3 scripts/macos-settings.py diff || status=1
         brew_cmd="$(command -v brew || true)"
         [ -n "$brew_cmd" ] || brew_cmd="$(for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ ! -x "$candidate" ] || { printf '%s\n' "$candidate"; break; }; done)"
