@@ -10,7 +10,9 @@ repository's own work tracker; there is no board. Your role comes from your brie
 You dispatch and review; lanes do the heavy work. The `lane` CLI is optional tooling: this skill names it by verb
 only, and nothing else depends on it.
 
-- Layout: Rex session = department (the hub), window = topic, block = a lane. Say whether a lane starts a new topic
+- Layout: Rex session = department (the hub), window = topic, block = a lane. Every hub session keeps its hub in the
+  first window, named `<session label>-hub`; moving a hub elsewhere must not leave its old session without one.
+  Say whether a lane starts a new topic
   (`--new`) or joins one (`--in <window|block>`); `lane spawn` fails without one of them. `lane move` re-seats a
   block without restarting it. Your own block is `$REX_BLOCK`; the block the user is looking at is not yours. This
   session's lanes only; `lane list --all` spans every Rex session.
