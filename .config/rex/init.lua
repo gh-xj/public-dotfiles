@@ -45,10 +45,15 @@ rex.bind("repeat/right", "pane.resize", { amount = 20, direction = "right" })
 rex.bind("ctrl+space", "pane.zoom")
 
 rex.bind("ctrl+s>1", "pane.balance")
-rex.bind("ctrl+s>2", "pane.balance")
-rex.bind("ctrl+s>5", "pane.balance")
 
 rex.bind("ctrl+s>shift+w", "session.switch")
+
+-- Rex-native views: who needs attention, jump anywhere, search, float, reopen.
+rex.bind("ctrl+s>a", "client.sidebar.activity.toggle")
+rex.bind("ctrl+s>g", "pane.go_to")
+rex.bind("ctrl+s>/", "client.find.open")
+rex.bind("ctrl+s>f", "pane.float")
+rex.bind("ctrl+s>shift+t", "session.undo_close")
 
 -- Copy mode (tmux copy-mode-vi habits). Rex's copy mode keys live in the client,
 -- so wrap enter/exit with a non-exclusive "vimcopy" mode that adds the extras.
