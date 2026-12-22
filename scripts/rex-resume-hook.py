@@ -8,6 +8,8 @@ Claude Code runs hooks without a controlling terminal, and Rex's own hook only r
 Claude's terminal, so no resume record is ever written. Send the Program Resume Protocol
 report (OSC 7577, https://www.superlogical.com/rex/docs/build/program-resume) ourselves.
 """
+from __future__ import annotations  # macOS system python3 is 3.9
+
 import base64
 import hashlib
 import json
