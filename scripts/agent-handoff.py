@@ -15,13 +15,15 @@ import sys
 import tempfile
 import time
 
-# zsh -f ignores user startup files. $1 banner, $2 prefilled line, $3 cwd, $4 status file.
+# zsh -f ignores user startup files, so the pane only has the Rex server's PATH; add the fixed
+# tool directories (never the agent's PATH). $1 banner, $2 prefilled line, $3 cwd, $4 status file.
 PANE = r'''
 print -r -- "$1"; print
 line=$2
 vared -p '%# ' line || { print -r -- '{"exit": null, "state": "cancelled"}' > "$4.tmp"; mv "$4.tmp" "$4"; exit 0 }
 if [[ -z ${line//[[:space:]]/} ]]; then print -r -- '{"exit": null, "state": "cancelled"}' > "$4.tmp"; mv "$4.tmp" "$4"; exit 0; fi
 [[ -n $3 ]] && cd -- "$3"
+export PATH="$PATH:$HOME/.local/bin:$HOME/.local/state/nix/profiles/home-manager/home-path/bin:/opt/homebrew/bin:$HOME/.local/share/mise/shims:/nix/var/nix/profiles/default/bin"
 eval "$line"
 rc=$?
 python3 -I -c 'import json,sys; print(json.dumps({"state": "ran", "exit": int(sys.argv[1]), "command": sys.argv[2]}))' "$rc" "$line" > "$4.tmp"

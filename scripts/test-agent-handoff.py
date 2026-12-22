@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import importlib.util
+import json
 import os
 from pathlib import Path
 import py_compile
@@ -15,3 +17,18 @@ assert run("--why", "x").returncode == 2, "a command is required"
 assert run("--why", "x", "--", "a\nb").returncode == 2, "multi-line parts are rejected"
 out = run("--why", "x", "--", "true")
 assert out.returncode and "REX_BLOCK" in out.stderr, "outside Rex it must fail loudly, not hang"
+
+# The pane script itself: a narrow server PATH still finds tools from the fixed directories.
+spec = importlib.util.spec_from_file_location("handoff", script)
+handoff = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(handoff)
+with tempfile.TemporaryDirectory() as tmp:
+    tool = Path(tmp) / ".local/bin/handoff-probe"
+    tool.parent.mkdir(parents=True)
+    tool.write_text("#!/bin/sh\n")
+    tool.chmod(0o755)
+    status = Path(tmp) / "status.json"
+    pane = handoff.PANE.replace("vared -p '%# ' line ||", "true ||").replace("read -k1", "")
+    subprocess.run(["zsh", "-f", "-c", pane, "zsh", "banner", "handoff-probe", "", str(status)],
+                   env={"HOME": tmp, "PATH": "/usr/bin:/bin"}, capture_output=True, check=True)
+    assert json.loads(status.read_text())["exit"] == 0, status.read_text()
