@@ -40,6 +40,11 @@
           {
             "type": "command",
             "command": "\"$HOME/.local/bin/agent-guard\" session-start"
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.local/bin/agent-rex-resume\" codex",
+            "timeout": 5
           }
         ]
       }

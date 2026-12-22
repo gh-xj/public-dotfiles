@@ -31,7 +31,7 @@ for name, event in (("claude", "claude"), ("codex", "codex")):
     path = "config/claude/settings.json" if name == "claude" else "config/codex/hooks.json"
     commands = [h["command"] for entry in json.loads((repo / path).read_text())["hooks"]["SessionStart"] for h in entry["hooks"]]
     bin_dir = '"$HOME/.local/bin/'
-    resume = [f'{bin_dir}agent-rex-resume"'] if name == "claude" else []
+    resume = [f'{bin_dir}agent-rex-resume"' + (" codex" if name == "codex" else "")]
     assert commands == [f'{bin_dir}agent-session" {event} start', f'{bin_dir}agent-guard" session-start', *resume], commands
 print("Claude and Codex run agent-guard session-start after agent-session")
 
@@ -121,8 +121,8 @@ with tempfile.TemporaryDirectory(prefix="agent-guard-") as tmp:
     (jobs / "broke.json").write_text('{"ok":false,"at":1,"expires":2,"detail":"x"}\n')
     result = session(quiet, json.dumps({"cwd": str(work)}), TZ="Mars/Olympus")
     lines = result.stdout.splitlines()
-    assert result.returncode == 0 and len(lines) == 3 and all(l.startswith("[agent-guard: session] ") for l in lines), result
-    assert "TZ=Mars/Olympus" in lines[0] and lines[1].startswith("[agent-guard: session] work repo: 4 ") and "broke failed (x)" in lines[2]
+    assert result.returncode == 0 and len(lines) == 3 and all(l.startswith("agent-guard: session: ") for l in lines), result
+    assert "TZ=Mars/Olympus" in lines[0] and lines[1].startswith("agent-guard: session: work repo: 4 ") and "broke failed (x)" in lines[2]
     result = session(work, "not json", PATH="/nonexistent")
     assert result.returncode == 0 and result.stdout.count("\n") == 1 and result.stderr == "", "a broken check costs only itself"
     print("session-start is silent when all is well, prints one tagged line per finding and always exits 0")

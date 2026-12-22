@@ -200,7 +200,8 @@ def session_start():
         except Exception:
             line = None
         if line:
-            print("[agent-guard: session] " + line)
+            # Codex rejects hook output that starts like JSON, so no leading bracket.
+            print("agent-guard: session: " + line)
     return 0
 
 
