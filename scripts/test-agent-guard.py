@@ -31,7 +31,8 @@ for name, event in (("claude", "claude"), ("codex", "codex")):
     path = "config/claude/settings.json" if name == "claude" else "config/codex/hooks.json"
     commands = [h["command"] for entry in json.loads((repo / path).read_text())["hooks"]["SessionStart"] for h in entry["hooks"]]
     bin_dir = '"$HOME/.local/bin/'
-    assert commands == [f'{bin_dir}agent-session" {event} start', f'{bin_dir}agent-guard" session-start'], commands
+    resume = [f'{bin_dir}agent-rex-resume"'] if name == "claude" else []
+    assert commands == [f'{bin_dir}agent-session" {event} start', f'{bin_dir}agent-guard" session-start', *resume], commands
 print("Claude and Codex run agent-guard session-start after agent-session")
 
 assert guard.masks_gate_status("task check | tail -40")
