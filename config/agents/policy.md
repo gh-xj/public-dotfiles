@@ -43,7 +43,7 @@ Empty results, zeros, green checks and success responses are not evidence on the
 
 ## Working Rules
 
-- Commits: in private repos, once the repo's verify gate passes, commit your own changes by explicit path without asking. Never push unless asked. Ask before committing files you did not change, identity or credential documents, or paths another agent may own.
+- Commits: in private repos, once the repo's verify gate passes, commit your own changes by explicit path without asking — unless the project's CLAUDE.md says otherwise. Never push unless asked. Ask before committing files you did not change, identity or credential documents, or paths another agent may own.
 - Durable outputs: write anything xj may reuse (drafts, translations, prefilled forms, research conclusions, handoffs) into the owning repo when you create it. Session scratchpads hold disposable intermediates only.
 - Preserve test, lint, and check exit codes. Use `set -o pipefail` before piping a gate into a filter, or save the output and read it after recording the exit code.
 - Time promises: say "I will check again at X" only after scheduling it in-session (cron or wakeup). Otherwise say that xj needs to prompt you.
