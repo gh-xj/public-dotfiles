@@ -123,22 +123,10 @@
     "typescript-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
-    "rust-skills": {
-      "source": {
-        "source": "github",
-        "repo": "ZhangHanDong/rust-skills"
-      }
-    },
     "claude-plugins-official": {
       "source": {
         "source": "github",
         "repo": "anthropics/claude-plugins-official"
-      }
-    },
-    "openai-codex": {
-      "source": {
-        "source": "github",
-        "repo": "openai/codex-plugin-cc"
       }
     }
   },
@@ -151,7 +139,7 @@
   "skipDangerousModePermissionPrompt": true,
   "tui": "fullscreen",
   "modelSettings": {
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "effortLevel": "xhigh"
     }
   },
