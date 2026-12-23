@@ -18,7 +18,7 @@ def val(flag):
     return a[a.index(flag) + 1] if flag in a else None
 mode = open(cfg + "/stub-mode").read().strip()
 sid = val("--resume") or val("--session-id") or "sid-%d" % os.getpid()
-open("%s/argv-%s" % (cfg, sid), "w").write(json.dumps(dict(argv=a, cwd=os.getcwd(), login=os.environ.get("LANE_LOGIN_MARK"))))
+open("%s/argv-%s" % (cfg, sid), "w").write(json.dumps(dict(argv=a, cwd=os.getcwd(), login=os.environ.get("LANE_LOGIN_MARK"), actor=os.environ.get("WORK_ACTOR"))))
 if mode == "trust":
     print("Do you trust the files in this folder?")
 elif mode == "never":
@@ -168,6 +168,8 @@ class Lane(unittest.TestCase):
         self.assertNotIn("--permission-mode", a["argv"])  # permissive hub mode is never copied
         self.assertTrue(any("brief.md" in x for x in a["argv"]))
         self.assertEqual(a["login"], "1")  # panes get the login PATH, not the Rex server's
+        self.assertEqual(a["actor"], "a2")
+        self.assertEqual(self.argv(self.rec("a1")["sessionId"])["actor"], "a1")
         self.hub_record("acceptEdits")
         self.assertIn("more permissive", self.bad("spawn", "a4", str(self.tmp / "work"), str(self.tmp / "brief.md"), "--new", "--permission-mode", "bypassPermissions"))
         self.ok("spawn", "a5", str(self.tmp / "work"), str(self.tmp / "brief.md"), "--new", "--permission-mode", "plan")

@@ -304,8 +304,9 @@ def place(a, name, cwd, argv, rows, replacing=None):
     argv = command(argv)
     if replacing:  # wait for the old process to go, then become the new one: never two on one session
         argv = ["/bin/sh", "-c", 'while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; exec "$@"', str(replacing["rec"]["pid"]), *argv]
+    actor = ["--env", "WORK_ACTOR=%s" % name]  # so the lane's `work` writes are attributed
     if a.new:
-        out = rex_json("window", "new", *(["-s", os.environ["LANE_SESSION"]] if os.getenv("LANE_SESSION") else []), name, "-c", cwd, "--shell=none", "--focus=false", "--json", "--", *argv)
+        out = rex_json("window", "new", *(["-s", os.environ["LANE_SESSION"]] if os.getenv("LANE_SESSION") else []), name, "-c", cwd, *actor, "--shell=none", "--focus=false", "--json", "--", *argv)
         where = "new window"
     else:
         win = window_of(a.in_, rows)
@@ -313,7 +314,7 @@ def place(a, name, cwd, argv, rows, replacing=None):
         n = sum(1 for r in rows if r["win"] == win and r["rec"])
         if n >= 4:
             print("lane: warning: that window already has %d agent panes" % n, file=sys.stderr)
-        out = rex_json("split", "-b", anc["block"], "--split=" + anc["dir"], "-c", cwd, "--shell=none",
+        out = rex_json("split", "-b", anc["block"], "--split=" + anc["dir"], "-c", cwd, *actor, "--shell=none",
                        "--focus=false", "--json", "--", *argv)
         where = "pane in window %s" % anc["wname"]
     new = (out.get("block_ids") or [None])[0] or die("rex did not report the new block")
