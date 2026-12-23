@@ -201,6 +201,18 @@ class ShapeState(unittest.TestCase):
         state.set("normal", "t")
         self.assertEqual(state.pending, shape.BLOCK)
 
+    def test_alternate_screen_resends_current_shape(self):
+        state = shape.Shape()
+        state.set("normal", "t")
+        state.pending = None
+        state.watch(b"text\x1b[?10")
+        self.assertIsNone(state.pending)
+        state.watch(b"49h")
+        self.assertEqual(state.pending, shape.BLOCK)
+        state.pending = None
+        state.watch(b"more")
+        self.assertIsNone(state.pending)
+
 
 if __name__ == "__main__":
     unittest.main()

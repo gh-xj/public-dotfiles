@@ -35,6 +35,7 @@ import time
 import tty
 
 BAR, BLOCK, RESET = b"\x1b[6 q", b"\x1b[2 q", b"\x1b[0 q"
+ALT_SCREEN = b"\x1b[?1049h"
 SUBCOMMANDS = frozenset(
     "accept-program agents attach auth auto-mode doctor gateway import install logs mcp plugin plugins "
     "purge respawn rm setup-token stop kill ultrareview update upgrade".split())
@@ -353,12 +354,19 @@ class Shape:
     """Current mode and the pending cursor-shape escape to inject."""
 
     def __init__(self):
-        self.mode, self.pending = "insert", BAR
+        self.mode, self.pending, self.tail = "insert", BAR, b""
 
     def set(self, mode, why):
         if mode != self.mode:
             self.mode, self.pending = mode, BAR if mode == "insert" else BLOCK
             debug(f"mode -> {mode} ({why})")
+
+    def watch(self, data):
+        """Queue the shape again when output enters the alternate screen, which may split across reads."""
+        seen = self.tail + data
+        self.tail = seen[1 - len(ALT_SCREEN):]
+        if ALT_SCREEN in seen:
+            self.pending = BAR if self.mode == "insert" else BLOCK
 
 
 def proxy(real, args):
@@ -449,6 +457,7 @@ def proxy(real, args):
                     want_verify()
                 write_all(1, data)
                 output.feed(data)
+                shape.watch(data)
             while True:
                 try:
                     mode = results.get_nowait()
