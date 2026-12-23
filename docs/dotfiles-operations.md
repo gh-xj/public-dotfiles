@@ -273,6 +273,10 @@ Only the check is time-limited; the attach session is not wrapped.
 
 ## SSH transport
 
+Two key kinds, by who is at the keyboard. `ssh-identity.py` keys (above) are for
+interactive per-service logins: they join the agent. Scheduled and agent-run jobs
+use a `*_unattended` key as below, which `ssh-identity.py` does not create.
+
 An unattended job must not depend on something an interactive session provides:
 a per-session agent socket (it disappears with its owner and `ssh` silently
 falls back to key files), or a passphrase-protected key without a live agent.
