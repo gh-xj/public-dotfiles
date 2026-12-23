@@ -34,77 +34,17 @@ a `.claude` parent symlink into its repository), set
 owner preserves the live settings and merges required public integration itself;
 do not disable all helper delivery.
 
-## Opt in to VoiceInk Local CLI
+## Compose downstream macOS defaults
 
-The repository includes an optional Qwen helper for Apple Silicon. Run
-`scripts/voiceink-qwen-install.sh` with VoiceInk and the Xcode Command Line
-Tools installed. It builds a helper app under
-`~/.local/share/voiceink-qwen/bin` and links to VoiceInk's existing RefineXPC
-service. Set `VOICEINK_APP` if the app is installed elsewhere. RefineXPC is a
-private interface verified with VoiceInk 2.30. Recheck the helper after a
-VoiceInk upgrade.
-
-Place the complete [Qwen3.5-9B MLX 4-bit model](https://huggingface.co/mlx-community/Qwen3.5-9B-4bit/tree/8b2b98c00a6b4d291155e4890773ca8f769aee53)
-in `~/.local/share/voiceink-qwen/models/qwen3.5-9b-4bit`. The model is about
-5.95 GB. The installer and Home Manager leave model acquisition to the
-operator. The first dictation starts the helper, subsequent dictations
-reuse it, and it exits after 15 idle minutes. The wrapper removes the
-vocabulary block from the enhancement input. VoiceInk still performs its
-dictionary correction before enhancement.
-
-Test the installed helper with a synthetic transcript before composing the
-preferences:
-
-```sh
-VOICEINK_USER_PROMPT='<TRANSCRIPT>呃我们明天下午三点开会，不是，四点开会。</TRANSCRIPT>' \
-  ~/.local/share/voiceink-qwen/bin/voiceink-qwen-cli
-```
-
-The helper's stdout contains only the cleaned text. Startup failures are
-recorded in `~/.local/share/voiceink-qwen/daemon.log`. To test or install in a
-separate private directory, set `VOICEINK_QWEN_HOME` during installation and
-use the resulting absolute path to the wrapper. Shut down a running helper
-before reinstalling if you want the new build to take effect immediately:
-
-```sh
-printf '%s\n' '{"cmd":"shutdown"}' | nc -U ~/.local/share/voiceink-qwen/daemon.sock
-```
-
-With VoiceInk closed, back up its preferences before assigning ownership of
-the command, timeout, modes, and custom prompts. Generate the downstream
-declaration from the pinned public checkout. It defaults to the helper's
-portable `~/` path. Pass `--wrapper "$VOICEINK_LOCAL_CLI"` to use another
-executable, or to supply an absolute path when the home directory contains
-spaces.
-
-```sh
-test -x ~/.local/share/voiceink-qwen/bin/voiceink-qwen-cli &&
-  voiceink_settings_tmp=$(mktemp ./voiceink-local-cli.XXXXXXXX) &&
-  python3 "$PUBLIC_DOTFILES/examples/downstream/voiceink-local-cli.py" \
-    > "$voiceink_settings_tmp" &&
-  mv "$voiceink_settings_tmp" voiceink-local-cli.json
-```
-
-```nix
-xj.publicDotfiles.macosSettings.extraDomains =
-  builtins.fromJSON (builtins.readFile ./voiceink-local-cli.json);
-```
-
-The declaration adds a 60-second timeout, enables Local CLI enhancement in the
-existing `right command` mode, and adds `Qwen 中文清理` with a Chinese transcript
-cleanup prompt shared with the helper. The generator preserves the other public
-modes and any custom prompts already in its input ledger. Regenerate against
-the new public ledger when updating its modes. Store the generated file with the downstream profile
-and keep credentials outside it.
+Set `xj.publicDotfiles.macosSettings.extraDomains` to replace or add individual
+keys in a domain. Unrelated public keys stay intact.
 
 After the downstream profile switches, the installed `macos-settings diff`
 compares the composed ledger. Standalone `task doctor` and `task capture` still
 use the public ledger. Capture a composed configuration only into an explicit
 writable ledger with `macos-settings --data FILE capture`. To roll back, remove
-the downstream declaration and switch with VoiceInk closed. The public modes
-are then restored. Restore the backed-up values for the command, timeout, and
-custom prompts if you also want to undo those keys, which the public baseline
-leaves app-owned.
+the downstream declaration and switch; the public values are then restored.
+Keys the public baseline does not declare stay as they are.
 
 ## Extension layer for a public Python script
 
