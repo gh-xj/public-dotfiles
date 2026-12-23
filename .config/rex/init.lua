@@ -171,3 +171,21 @@ rex.bind("alt+9", "client.tab.goto", { index = -1 })
 -- Reorder tabs (tmux swap-window left/right).
 rex.bind("ctrl+shift+left", "client.tab.move.backward")
 rex.bind("ctrl+shift+right", "client.tab.move.forward")
+
+-- After a restart Rex 1.0.1 records a resumed Codex by its absolute path, which the built-in
+-- "codex" rule rejects, so the next restart would lose it. Trust the installed releases by path;
+-- Codex updates itself and lists what it kept in selection-history.
+local standalone = (os.getenv("HOME") or "") .. "/.codex/packages/standalone"
+local history = io.open(standalone .. "/selection-history")
+if history then
+  local paths = {}
+  for release in history:lines() do
+    if release:match("^[%w._-]+$") then
+      table.insert(paths, standalone .. "/releases/" .. release .. "/bin/codex")
+    end
+  end
+  history:close()
+  if #paths > 0 then
+    rex.set("resume.trust.codex-path", { command = { paths, "resume", rex.match.uuid } })
+  end
+end
