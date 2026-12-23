@@ -455,6 +455,35 @@
       "Workspace.terminalSmoothCursorMovement": true,
       "Workspace.terminalSmoothScrolling": true,
       "rex.agents.names-sessions": false
+    },
+    "pl.maketheweb.cleanshotx": {
+      "LAVAtakeAllInOne": {
+        "$data": "eyJjYXJib25Nb2RpZmllcnMiOjc2OCwiY2FyYm9uS2V5IjoyM30="
+      },
+      "LAVAtakeArea": true,
+      "LAVAtakeAreaAnnotate": {
+        "$data": "eyJjYXJib25Nb2RpZmllcnMiOjc2OCwiY2FyYm9uS2V5IjoyMX0="
+      },
+      "LAVAtakeFullscreen": true,
+      "SUEnableAutomaticChecks": false,
+      "afterScreenshotActions": [
+        1
+      ],
+      "analyticsAllowed": false,
+      "annotateExpandCanvas": true,
+      "autoClosePopup": true,
+      "captureWithoutDesktopIcons": true,
+      "deletePopupAfterDragging": true,
+      "ignoreAfterCaptureInShortcutsWithAction": false,
+      "playSounds": false,
+      "popupAskForDestinationWhenSaving": false,
+      "popupAutoCloseInterval": 10,
+      "popupAutoCloseMode": 1,
+      "popupSize": 2,
+      "showDockIconWhenAnnotate": true,
+      "snapInAnnotateCrop": true,
+      "transparentWindowBackground": false,
+      "windowBackgroundPadding": 1
     }
   },
   "version": 1

@@ -22,7 +22,7 @@ RESTARTS = {
 
 
 # Apps that rewrite their own defaults on exit: leave their domain alone while they run.
-RUNNING_GUARD = {"com.prakashjoshipax.VoiceInk": "VoiceInk"}
+RUNNING_GUARD = {"com.prakashjoshipax.VoiceInk": "VoiceInk", "pl.maketheweb.cleanshotx": "CleanShot X"}
 
 
 def app_running(domain):
