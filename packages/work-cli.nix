@@ -2,13 +2,13 @@
 
 buildGoModule rec {
   pname = "work-cli";
-  version = "0.11.0";
+  version = "0.11.1";
 
   src = fetchFromGitHub {
     owner = "gh-xj";
     repo = "work";
     rev = "v${version}";
-    hash = "sha256-kw24T0chHK5brjds0UBF9xmWtwSvsvulZCJ8Ju/im50=";
+    hash = "sha256-aHXA1+AuRNg+Jf65vfOlK1AXNVHdS8CvGFMRYl3/1Eo=";
   };
 
   vendorHash = "sha256-97TzBn+JtSjCkA0CORFE8Rb8OGKg7qBJsEFEnBut8Kk=";
