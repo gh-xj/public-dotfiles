@@ -28,8 +28,6 @@ use = "yazi-rs/plugins:smart-filter"
 rev = "68f7d48"
 hash = "407d19bc4fb46eff5fa8ff8337644847"
 
-# projects.yazi is a local fork; its checked persistence must not be
-# overwritten by ya pkg upgrade. See plugins/projects.yazi/README.md.
 
 [[flavor.deps]]
 use = "yazi-rs/flavors:catppuccin-latte"

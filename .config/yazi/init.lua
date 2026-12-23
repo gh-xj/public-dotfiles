@@ -23,4 +23,3 @@ require("git"):setup()
 require("zoxide"):setup { update_db = true }
 
 -- Keep the existing local JSON state and plugin event names; inherit other options.
-require("projects"):setup { save = { method = "lua" } }

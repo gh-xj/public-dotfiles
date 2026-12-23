@@ -55,13 +55,6 @@ prepend_keymap = [
   { on = "9", run = "plugin relative-motions 9", desc = "Start a relative motion with 9" },
 
   # Projects owns the P prefix, including the old force-paste key.
-  { on = [ "P", "s" ], run = "plugin projects save", desc = "Save current project" },
-  { on = [ "P", "l" ], run = "plugin projects load", desc = "Load project" },
-  { on = [ "P", "P" ], run = "plugin projects load_last", desc = "Load last project" },
-  { on = [ "P", "d" ], run = "plugin projects delete", desc = "Delete project" },
-  { on = [ "P", "D" ], run = "plugin projects delete_all", desc = "Delete all projects" },
-  { on = [ "P", "m" ], run = "plugin projects 'merge current'", desc = "Merge current tab into another Yazi instance" },
-  { on = [ "P", "M" ], run = "plugin projects 'merge all'", desc = "Merge all tabs into another Yazi instance" },
 
   # Preserve older rename positions and close/quit behavior.
   { on = "A", run = "rename --cursor=end", desc = "Rename from the end of the filename" },
