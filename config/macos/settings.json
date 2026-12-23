@@ -452,8 +452,8 @@
       "Workspace.terminalCursorRounded": true,
       "Workspace.terminalCursorStyle": "block",
       "Workspace.terminalFontName": "RecMonoDuotone Nerd Font Mono",
-      "Workspace.terminalSmoothCursorMovement": true,
-      "Workspace.terminalSmoothScrolling": true,
+      "Workspace.terminalSmoothCursorMovement": false,
+      "Workspace.terminalSmoothScrolling": false,
       "rex.agents.names-sessions": false
     },
     "pl.maketheweb.cleanshotx": {
