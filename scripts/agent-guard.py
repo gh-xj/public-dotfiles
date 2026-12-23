@@ -3,7 +3,8 @@
 
 Subcommands (hooks pass the hook JSON on stdin):
   pre-tool   PreToolUse hook. Blocks (exit 2) a tool call whose input contains a
-             literal secret shape (age key, ops_ token, GitHub/API keys, PEM), and
+             literal secret shape (age key, ops_ token, GitHub/API keys, PEM), a
+             `brew bundle` form that bulk-uninstalls, and
              an edit to a file that holds another session's uncommitted edits
              (per the post-edit ledgers), since one commit would sweep up both.
   post-edit  PostToolUse hook. Records every edited path in a per-session
@@ -291,9 +292,58 @@ def masks_gate_status(command):
     return False
 
 
+def brew_args(tokens):
+    """The arguments after `brew` in one simple command, or None when it runs something else."""
+    wrappers = {"env": {"-u", "-C", "-S"}, "sudo": {"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T"},
+                "command": set(), "exec": {"-a"}, "nohup": set(), "time": {"-o", "-f"}}
+    values, skip = set(), False
+    for index, token in enumerate(tokens):
+        name = Path(token).name
+        if skip:
+            skip = False
+        elif re.match(r"[A-Za-z_]\w*=", token):
+            continue
+        elif name in wrappers:
+            values = wrappers[name]
+        elif token.startswith("-"):
+            skip = token in values
+        else:
+            return tokens[index + 1:] if name == "brew" else None
+    return None
+
+
+def destructive_brew(command):
+    """The `brew bundle` form that bulk-uninstalls, or None."""
+    if not isinstance(command, str) or "brew" not in command or len(command) > 16384:
+        return None
+    lexer = shlex.shlex(command.replace("\\\n", " "), posix=True, punctuation_chars=";&|\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return None
+    segment = []
+    for token in [*tokens, ";"]:
+        if token.strip(";&|\n"):
+            segment.append(token)
+            continue
+        args, segment = brew_args(segment), []
+        while args and args[0].startswith("-"):
+            args = args[1:]
+        if not args or args[0] != "bundle" or {"-h", "--help"} & set(args):
+            continue
+        verbs = [a for a in args[1:] if a in ("cleanup", "install", "upgrade")]
+        if "cleanup" in verbs and "--dry-run" not in args:
+            return "brew bundle cleanup"
+        if verbs and verbs[0] != "cleanup" and "--force-cleanup" in args:
+            return f"brew bundle {verbs[0]} --force-cleanup"
+    return None
+
+
 def pre_tool():
     """Block a tool call whose input carries a literal secret (argv, file text, MCP args),
-    or an edit that would mix with another session's uncommitted edits.
+    a bulk `brew bundle` uninstall, or an edit that would mix with another session's uncommitted edits.
     Fail open on any error; never echo the match."""
     hook = read_hook()
     if not isinstance(hook, dict):
@@ -314,6 +364,11 @@ def pre_tool():
         if masks_gate_status(command):
             print("agent-guard: a pipe can hide the verification exit code. Set pipefail or save the output and record the exit code.",
                   file=sys.stderr)
+            return 2
+        destructive = destructive_brew(command)
+        if destructive:
+            print(f"agent-guard: blocked, `{destructive}` uninstalls every formula and cask absent from the "
+                  "Brewfile and resets Homebrew's trust store. Ask the owner to run it.", file=sys.stderr)
             return 2
     try:
         clash = foreign_edit(hook)

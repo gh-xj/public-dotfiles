@@ -35,6 +35,19 @@ for name, event in (("claude", "claude"), ("codex", "codex")):
     assert commands == [f'{bin_dir}agent-session" {event} start', f'{bin_dir}agent-guard" session-start', *resume], commands
 print("Claude and Codex run agent-guard session-start after agent-session")
 
+for command in ("brew bundle cleanup --file Brewfile --force", "brew bundle cleanup --file=x",
+                "HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup", "env FOO=1 brew bundle --file x cleanup",
+                "sudo -u someone brew bundle cleanup", "cd a && brew bundle install --force-cleanup",
+                "true; /opt/homebrew/bin/brew bundle upgrade --force-cleanup", "echo hi\nbrew bundle cleanup"):
+    assert guard.destructive_brew(command), command
+for command in ("brew bundle check", "FOO=1 brew bundle check", "brew bundle install", "brew bundle cleanup --help",
+                "brew bundle cleanup -h", "brew bundle cleanup --dry-run", "brew bundle dump", "brew list --cask",
+                "echo 'brew bundle cleanup'", "git log --grep 'brew bundle cleanup'"):
+    assert not guard.destructive_brew(command), command
+blocked = subprocess.run([sys.executable, str(repo / "scripts/agent-guard.py"), "pre-tool"],
+                         input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "brew bundle cleanup --file Brewfile --force"}}),
+                         capture_output=True, text=True)
+assert blocked.returncode == 2 and "brew bundle cleanup" in blocked.stderr, blocked
 assert guard.masks_gate_status("task check | tail -40")
 assert guard.masks_gate_status("go test ./... 2>&1 | tail -80")
 assert guard.masks_gate_status("cd fixtures && npm run typecheck | tee check.log")
