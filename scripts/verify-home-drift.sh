@@ -47,7 +47,7 @@ for relative in sorted(leaves):
 # Recurse below directory links: a healthy top link can hide a broken nested
 # link, or files that exist live but are neither tracked nor ignored.
 import subprocess
-nested_broken, unowned = [], []
+nested_broken, unowned, ignored = [], [], []
 for relative in sorted(leaves):
     live = os.path.join(home, relative)
     if not (os.path.islink(live) and os.path.isdir(live)):
@@ -60,15 +60,20 @@ for relative in sorted(leaves):
                 nested_broken.append(os.path.join(relative, os.path.relpath(path, target)))
     if target.startswith("/nix/store"):
         continue
-    listed = subprocess.run(["git", "-C", target, "ls-files", "-z", "--others", "--exclude-standard"],
-                            capture_output=True, text=True)
-    if listed.returncode == 0:
-        unowned.extend(os.path.join(relative, n) for n in listed.stdout.split("\0") if n)
+    # Ignored files are listed too: a directory link owns them, but no other Mac gets them.
+    for found, extra in ((unowned, []), (ignored, ["--ignored", "--directory"])):
+        listed = subprocess.run(["git", "-C", target, "ls-files", "-z", "--others", "--exclude-standard", *extra],
+                                capture_output=True, text=True)
+        if listed.returncode == 0:
+            found.extend(os.path.join(relative, "" if n == "./" else n) for n in listed.stdout.split("\0")
+                         if n and os.path.basename(n) != ".DS_Store")
 
 for relative in nested_broken:
     print(f"broken nested link: {relative}", file=sys.stderr)
 for relative in unowned:
     print(f"untracked in owned directory (not ignored): {relative}", file=sys.stderr)
+for relative in ignored:
+    print(f"ignored in owned directory (only on this Mac): {relative}", file=sys.stderr)
 for relative in missing:
     print(f"missing: {relative}", file=sys.stderr)
 for relative in drifted:

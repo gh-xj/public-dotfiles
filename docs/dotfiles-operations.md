@@ -381,7 +381,9 @@ synthetic fixture.
 
 - `scripts/verify-home-drift.sh` (run by `task doctor`) recurses below directory
   links: a broken nested link fails; files that exist live but are neither
-  tracked nor ignored are listed as `untracked in owned directory`.
+  tracked nor ignored are listed as `untracked in owned directory`, and ignored
+  ones as `ignored in owned directory` (report only: a new Mac will not have them,
+  so whatever needs one must create it).
 - `scripts/render-snippet.py` renders a titled monospace snippet to PNG with line
   highlights, wrapping and CJK fallback. It needs Pillow
   (`uv run --with pillow scripts/render-snippet.py in.txt out.png --highlight 2,4-5`).

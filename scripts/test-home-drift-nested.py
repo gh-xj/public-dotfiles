@@ -7,6 +7,7 @@ import tempfile
 
 script = Path(__file__).with_name("verify-home-drift.sh").resolve()
 git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+git_env.update(GIT_CONFIG_GLOBAL=os.devnull, XDG_CONFIG_HOME=os.devnull)
 
 
 def run(home):
@@ -35,6 +36,20 @@ with tempfile.TemporaryDirectory() as tmp:
     (source / "stray.txt").write_text("y")
     stray = run(home)
     assert stray.returncode == 0 and "untracked in owned directory (not ignored): conf/stray.txt" in stray.stderr, stray.stderr
+
+    (root / "checkout/.gitignore").write_text("plugins/\nlocal/\n")
+    (source / "plugins").mkdir()
+    (source / "plugins/helper").write_text("z")
+    excluded = run(home)
+    assert excluded.returncode == 0 and "ignored in owned directory (only on this Mac): conf/plugins/" in excluded.stderr, excluded.stderr
+
+    # A linked directory that is itself ignored tracks nothing and must still be named.
+    (root / "checkout/local").mkdir()
+    (root / "checkout/local/state").write_text("s")
+    (generation / "home-files/local").symlink_to(root / "checkout/local")
+    (home / "local").symlink_to(root / "checkout/local")
+    whole = run(home)
+    assert "(only on this Mac): local/\n" in whole.stderr, whole.stderr
 
     (source / "dangling").symlink_to(root / "nowhere")
     broken = run(home)
