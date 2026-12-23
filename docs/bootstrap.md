@@ -214,5 +214,23 @@ ghostty) leaks into it. Darwin-only modules (`apfs-size`, `macos-settings`,
 Machine-local data goes in an optional `~/.config/public-dotfiles/host.nix`,
 which bootstrap copies into the generated flake.
 
-Unverified without a Linux builder: the actual build, the SSH/OSC 52 clipboard
-path, and old-glibc hosts. Record such targets as unverified.
+Use `task plan`, `apply`, `rollback` and `doctor` on Linux. `doctor` prints
+`skip (darwin only)` for macOS settings, Homebrew ledgers and command
+provenance. `task apps` and `task capture` are darwin only; runtimes come from
+the host's Nix, so `mise.lock` carries no Linux entries. `task check` is gated
+on a Mac and is not expected to pass on Linux.
+
+Bootstrap already declares all of `packageSets`, and a list in `host.nix` is
+appended to it. To install a subset, override it:
+
+```nix
+{ lib, ... }:
+{ xj.publicDotfiles.packageSets = lib.mkForce [ "shell" "dev" ]; }
+```
+
+The login shell stays manual machine state: set zsh as the account's login shell
+yourself, or the delivered zsh configuration is not loaded at login.
+
+Unverified without a Linux builder: the actual build, activation, zsh startup
+and locale, `task doctor` on a real host, the SSH/OSC 52 clipboard path, and
+old-glibc hosts. Record such targets as unverified.

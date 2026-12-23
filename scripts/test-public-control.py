@@ -220,13 +220,34 @@ with tempfile.TemporaryDirectory(prefix="apps-task-") as tmp:
     rex_state.write_text("#!/bin/sh\nexit 0\n")
     rex_state.chmod(0o700)
     python = fake / "python3"
-    python.write_text('#!/bin/sh\n[ "$HOMEBREW_NO_AUTO_UPDATE" = 1 ]\n')
+    python.write_text(f'#!/bin/sh\necho "python3 $*" >> "{calls}"\n[ "$HOMEBREW_NO_AUTO_UPDATE" = 1 ]\n')
     python.chmod(0o700)
-    calls.unlink()
-    subprocess.run(["task", "--dir", str(fake), "doctor"], check=True,
-                   env=dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}"), capture_output=True, text=True)
-    assert "brew bundle check" in calls.read_text() and "auto-update=1" in calls.read_text()
-print("apps continues after ledger failure; doctor disables Homebrew auto-update for its subprocesses")
+    uname = fake / "uname"
+    darwin_only = ("scripts/macos-settings.py diff", "brew bundle check", "scripts/provenance.py")
+
+    def on(kernel, name):
+        uname.write_text(f"#!/bin/sh\necho {kernel}\n")
+        uname.chmod(0o700)
+        calls.write_text("")
+        ran = subprocess.run(["task", "--dir", str(fake), name], capture_output=True, text=True,
+                             env=dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}"))
+        return ran, calls.read_text()
+
+    # A wrong OS guard must not pass doctor while silently dropping the Darwin checks.
+    result, seen = on("Darwin", "doctor")
+    assert result.returncode == 0, result.stderr
+    assert all(step in seen for step in darwin_only) and "auto-update=1" in seen, seen
+    assert "skip (darwin only)" not in result.stdout
+    result, seen = on("Linux", "doctor")
+    assert result.returncode == 0, result.stderr
+    assert "public-control.py doctor" in seen and not any(step in seen for step in darwin_only), seen
+    assert "skip (darwin only)" in result.stdout
+    result, seen = on("Darwin", "capture")
+    assert "scripts/macos-settings.py capture" in seen, result.stderr
+    for name in ("apps", "capture"):
+        result, seen = on("Linux", name)
+        assert result.returncode != 0 and "darwin only" in result.stderr and not seen, (name, result.stderr, seen)
+print("apps continues after ledger failure; doctor disables Homebrew auto-update; only Linux skips Darwin-only steps")
 
 with tempfile.TemporaryDirectory(prefix="doctor-jobs-") as tmp:
     jobs = Path(tmp) / ".local/state/public-dotfiles/jobs"

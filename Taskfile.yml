@@ -42,30 +42,38 @@ tasks:
         python3 scripts/public-control.py doctor --live {{if .OVERLAY_DIR}}--overlay "{{.OVERLAY_DIR}}"{{end}} || status=1
         scripts/verify-home-drift.sh || status=1
         scripts/verify-rex-state.sh || status=1
-        python3 scripts/macos-settings.py diff || status=1
-        brew_cmd="$(command -v brew || true)"
-        [ -n "$brew_cmd" ] || brew_cmd="$(for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ ! -x "$candidate" ] || { printf '%s\n' "$candidate"; break; }; done)"
-        provenance_args=""
-        for brewfile in {{.BREWFILES}}; do
-          provenance_args="$provenance_args --brewfile $brewfile"
-          if [ -n "$brew_cmd" ]; then "$brew_cmd" bundle check --file "$brewfile" --no-upgrade || status=1; else echo "Homebrew is unavailable" >&2; status=1; fi
-        done
-        python3 scripts/provenance.py $provenance_args || status=1
-        if [ -n "$brew_cmd" ]; then
-          outdated="$("$brew_cmd" outdated --quiet 2>/dev/null | wc -l | tr -d ' ')"
-          echo "info: $outdated outdated Homebrew packages (operator-owned; see docs/dotfiles-operations.md)"
+        # Skip only on a positive Linux match, so an unexpected uname still runs every check.
+        if [ "$(uname -s)" = Linux ]; then
+          echo "macOS settings, Homebrew ledgers, command provenance: skip (darwin only)"
+        else
+          python3 scripts/macos-settings.py diff || status=1
+          brew_cmd="$(command -v brew || true)"
+          [ -n "$brew_cmd" ] || brew_cmd="$(for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ ! -x "$candidate" ] || { printf '%s\n' "$candidate"; break; }; done)"
+          provenance_args=""
+          for brewfile in {{.BREWFILES}}; do
+            provenance_args="$provenance_args --brewfile $brewfile"
+            if [ -n "$brew_cmd" ]; then "$brew_cmd" bundle check --file "$brewfile" --no-upgrade || status=1; else echo "Homebrew is unavailable" >&2; status=1; fi
+          done
+          python3 scripts/provenance.py $provenance_args || status=1
+          if [ -n "$brew_cmd" ]; then
+            outdated="$("$brew_cmd" outdated --quiet 2>/dev/null | wc -l | tr -d ' ')"
+            echo "info: $outdated outdated Homebrew packages (operator-owned; see docs/dotfiles-operations.md)"
+          fi
         fi
         exit "$status"
 
   capture:
     desc: Capture declared macOS settings from this Mac into the repo
     cmds:
-      - python3 scripts/macos-settings.py capture
+      - |
+        [ "$(uname -s)" != Linux ] || { echo "task capture is darwin only (macOS settings)" >&2; exit 1; }
+        python3 scripts/macos-settings.py capture
 
   apps:
     desc: Install Brewfile apps and locked mise tools (may prompt)
     cmds:
       - |
+        [ "$(uname -s)" != Linux ] || { echo "task apps is darwin only; on Linux, runtimes come from the host's Nix" >&2; exit 1; }
         brew_cmd="$(command -v brew || true)"
         [ -n "$brew_cmd" ] || brew_cmd="$(for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ ! -x "$candidate" ] || { printf '%s\n' "$candidate"; break; }; done)"
         [ -n "$brew_cmd" ] || { echo "Homebrew is required" >&2; exit 1; }
