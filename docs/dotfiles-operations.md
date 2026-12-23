@@ -165,6 +165,36 @@ confirm the actual reclaim with `df`.
 grow on demand, and `memory_pressure -Q` can report free memory while GiB are
 swapped. Judge absolute swap against RAM and the paging sample instead.
 
+## Diagnosing a stall
+
+Measure before killing: `workstation-pressure --sample 10 --text` separates
+parked swap from active paging.
+
+- Which pane: `ps -Ao pid,%cpu,rss,comm -r`, then
+  `ps -Eww -o command= -p PID | grep -o 'REX_BLOCK=block:[0-9a-f-]\{36\}'` and look
+  that ID up in `rex block ls -A --short=false`. Without `-A` only one session
+  is listed. An ID missing from that list means the process outlived its pane.
+- Report another session's process to its owner. To halt the damage first,
+  `kill -STOP PID` is reversible (`kill -CONT`); save
+  `ps -o pid,ppid,etime,command -p PID` before any kill. A stopped process
+  keeps its locks (Git index, Nix store).
+
+Recurring triggers:
+
+- WindowServer pegged after a display change: a nonzero
+  `timeout 60 log show --last 15m --style compact --predicate 'process == "WindowServer"' | grep -c kCGSDisplayDidReconfigure2`
+  points to apps, often swapped out, timing out on the reconfigure. The storm
+  ends by itself; memory headroom is the fix.
+- `softwareupdated` downloading an OS update, in disk wait. Plain
+  `softwareupdate -l` can hang under this load.
+- OrbStack: forgotten containers (`docker ps`), and built-in Kubernetes costs
+  CPU and GiB even when idle (`orb config show`; `k8s.enable` applies after an
+  OrbStack restart).
+- Chrome "won't open": a leftover headless instance holds its LaunchServices
+  entry. If the PID from `lsappinfo info -only pid "Google Chrome"` has
+  `--headless` in its arguments, end that instance, then
+  `open -a "Google Chrome"`.
+
 ## Account for disk space
 
 Start with `df -h "$HOME"` and list APFS snapshots with
