@@ -189,3 +189,9 @@ if history then
     rex.set("resume.trust.codex-path", { command = { paths, "resume", rex.match.uuid } })
   end
 end
+
+-- A restored Claude keeps its transcript's model (claude-shape remaps a retired one) instead of
+-- replaying an old --model, and keeps the pane's agent environment.
+rex.set("resume.trust.claude.flags.--model", "drop")
+rex.set("resume.trust.claude.env.WORK_ACTOR", "keep")
+rex.set("resume.trust.claude.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW", "keep")

@@ -31,6 +31,58 @@ class ShouldWrap(unittest.TestCase):
         self.assertTrue(shape.should_wrap(["--resume", "mcp"], REX, True))
 
 
+class RetiredModels(unittest.TestCase):
+    SID = "0c74642e-622f-4949-86bd-2f2febee820d"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.mapping = self.root / "retired.json"
+        self.mapping.write_text('{"old": "new", "big-max[1m]": "new[1m]"}')
+        env = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.root),
+                                           "CLAUDE_SHAPE_RETIRED_MODELS": str(self.mapping)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def transcript(self, *models):
+        project = self.root / "projects" / "p"
+        project.mkdir(parents=True, exist_ok=True)
+        lines = ['{"type":"assistant","message":{"model":"%s"}}' % model for model in models]
+        lines += ['{"type":"user","message":{"content":"\\"assistant\\""}}', "not json \"assistant\""]
+        (project / f"{self.SID}.jsonl").write_text("\n".join(lines) + "\n")
+
+    def test_mapping_parse(self):
+        self.assertEqual(shape.retired_models()["old"], "new")
+        for text in ("{", '["old"]', '{"old": 1}'):
+            self.mapping.write_text(text)
+            self.assertEqual(shape.retired_models(), {}, text)
+        self.mapping.unlink()
+        self.assertEqual(shape.retired_models(), {})
+
+    def test_transcript_lookup(self):
+        self.assertIsNone(shape.transcript_model(self.SID))
+        self.transcript("first", "old", "<synthetic>")
+        self.assertEqual(shape.transcript_model(self.SID), "old")
+        self.transcript("big-max")
+        self.assertEqual(shape.transcript_model(self.SID), "big-max[1m]")
+
+    def test_retired_model_is_remapped(self):
+        self.transcript("old")
+        for resume in (["--resume", self.SID], ["-r", self.SID], [f"--resume={self.SID}"]):
+            self.assertEqual(shape.resume_model_args(resume), [*resume, "--model", "new"])
+        self.assertEqual(shape.resume_model_args(["--resume", self.SID, "--", "--model"]),
+                         ["--resume", self.SID, "--model", "new", "--", "--model"])
+
+    def test_untouched(self):
+        self.transcript("current")
+        self.assertEqual(shape.resume_model_args(["--resume", self.SID]), ["--resume", self.SID])
+        for args in ([], ["--resume"], ["--resume", "*"], ["--", "--resume", self.SID],
+                     ["--resume", self.SID, "--model", "old"], ["--resume", self.SID, "--model=old"]):
+            with mock.patch.object(shape, "transcript_model", side_effect=AssertionError):
+                self.assertEqual(shape.resume_model_args(args), args)
+
+
 class ClaudeEnvironment(unittest.TestCase):
     def test_rex_defaults_leave_parent_environment_unchanged(self):
         with mock.patch.dict(os.environ, {"TERM_PROGRAM": "Rex"}, clear=True):

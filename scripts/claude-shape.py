@@ -9,11 +9,16 @@ bar (CSI 6 q) for INSERT or a block (CSI 2 q) for NORMAL.
 Both launch paths default to terminal images and full-screen rendering when
 TERM_PROGRAM=rex. Existing Claude environment values take precedence.
 
+Resuming without --model remaps a retired transcript model to its replacement, read as a JSON object
+{old: new} from CLAUDE_SHAPE_RETIRED_MODELS or ~/.config/claude-shape/retired-models.json.
+
 Environment: CLAUDE_CURSOR_SHAPE=0 disables cursor shaping; CLAUDE_CURSOR_SHAPE_DEBUG=FILE
 appends a log; CLAUDE_CURSOR_SHAPE_REAL_BIN overrides the real binary.
 """
 import errno
 import fcntl
+import glob
+import json
 import os
 import pty
 import queue
@@ -68,6 +73,78 @@ def real_binary():
             if resolved != here and os.path.isfile(resolved) and os.access(resolved, os.X_OK):
                 return resolved
     return None
+
+
+def retired_models():
+    """{old: new} model ids; a missing or malformed file maps nothing."""
+    path = os.environ.get("CLAUDE_SHAPE_RETIRED_MODELS") or os.path.expanduser(
+        "~/.config/claude-shape/retired-models.json")
+    try:
+        with open(path) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict) or not all(isinstance(new, str) and new for new in data.values()):
+        return {}
+    return data
+
+
+def options(args):
+    """The arguments before `--`; everything after it is prompt text."""
+    return args[:args.index("--")] if "--" in args else args
+
+
+def has_model_flag(args):
+    return any(arg == "--model" or arg.startswith("--model=") for arg in options(args))
+
+
+def resume_session(args):
+    """The session id being resumed, or None."""
+    head = options(args)
+    for i, arg in enumerate(head):
+        if arg in ("--resume", "-r"):
+            value = head[i + 1] if i + 1 < len(head) else ""
+        elif arg.startswith("--resume="):
+            value = arg.partition("=")[2]
+        else:
+            continue
+        return value if re.fullmatch(r"[0-9a-fA-F-]{36}", value) else None
+    return None
+
+
+def transcript_model(session):
+    """The model of the last assistant message in a session transcript, or None."""
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    model = None
+    for path in glob.glob(os.path.join(glob.escape(config), "projects", "*", f"{session}.jsonl")):
+        try:
+            with open(path, errors="replace") as transcript:
+                for line in transcript:
+                    if '"assistant"' not in line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                        found = entry["message"]["model"] if entry["type"] == "assistant" else None
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                    if isinstance(found, str) and not found.startswith("<"):
+                        model = found
+        except OSError:
+            continue
+    return f"{model}[1m]" if model and model.endswith("-max") else model
+
+
+def resume_model_args(args):
+    """Add --model when a resumed transcript's model is retired. An explicit --model always wins."""
+    session = resume_session(args)
+    if not session or has_model_flag(args):
+        return args
+    mapping = retired_models()
+    new = mapping.get(transcript_model(session)) if mapping else None
+    if not new:
+        return args
+    end = len(options(args))
+    return [*args[:end], "--model", new, *args[end:]]
 
 
 def should_wrap(args, env=None, interactive=None):
@@ -413,6 +490,7 @@ def main():
     if real is None:
         sys.stderr.write("claude-shape: cannot find the real claude binary\n")
         return 127
+    args = resume_model_args(args)
     if not should_wrap(args):
         os.execve(real, ["claude", *args], claude_environment())
     return proxy(real, args)
