@@ -27,6 +27,7 @@ rex.bind("ctrl+s>l", "pane.focus", { direction = "right" })
 
 rex.bind("ctrl+s>r", "client.config.reload")
 rex.bind("ctrl+s>shift+r", "session.rename")
+rex.bind("ctrl+s>,", "client.tab.rename")
 
 rex.bind("ctrl+h", "pane.focus", { direction = "left" })
 rex.bind("ctrl+j", "pane.focus", { direction = "down" })

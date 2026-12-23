@@ -21,7 +21,7 @@ a running client with `Ctrl-s r`. The file binds, with prefix `Ctrl-s`:
 - splits (`"` and `%`, plus `\` and `_`), new tab `c`, next/previous tab
   `n`/`p`, zoom `z`, balance `1`, resize with the arrow keys, and
   `Ctrl-s Ctrl-s` to send a literal `Ctrl-s` to the program
-- `Ctrl-s h/j/k/l` pane focus, session rename `R`, session switcher `W`
+- `Ctrl-s h/j/k/l` pane focus, tab rename `,`, session rename `R`, session switcher `W`
 - close pane `x`, move pane to its own tab `!`, jump back `Tab`
 - Activity sidebar `a`, go to pane `g`, find `/`, float pane `f`, undo close `T`
 - a repeat mode (`Ctrl-s Ctrl-r`) for repeated resizing
