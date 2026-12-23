@@ -560,8 +560,14 @@ class Control:
                           codex_rules=codex_rule_proof(self.home),
                           pressure=self.pressure(), public_checkout=self.public_checkout(),
                           live_checkout=self.live_checkout(self.expected_branch), apps={"sparkle_waiting": sparkle_waiting(self.home, self.run)},
-                          skills=skills_inventory(self.home))
+                          skills=skills_inventory(self.home), ssh_transport=self.ssh_transport())
         return report
+
+    def ssh_transport(self):
+        sock = os.getenv("SSH_AUTH_SOCK")
+        agent = "none" if not sock else "live" if Path(sock).is_socket() else "dangling"
+        keys = sorted(p.name for p in (self.home / ".ssh").glob("*_unattended") if p.is_file())
+        return {"agent_socket": agent, "unattended_keys": keys, "verdict": "warn" if agent == "dangling" and not keys else "ok"}
 
     def pressure(self):
         if not shutil.which("workstation-pressure"):

@@ -241,6 +241,25 @@ interactive-only attach contract: refuse without a TTY, run the credential check
 (ticket or agent, exit 0 = valid) under the timeout, then `exec` the attach command.
 Only the check is time-limited; the attach session is not wrapped.
 
+## SSH transport
+
+An unattended job must not depend on something an interactive session provides:
+a per-session agent socket (it disappears with its owner and `ssh` silently
+falls back to key files), or a passphrase-protected key without a live agent.
+Both fail as `Permission denied (publickey)`, which looks like a server problem
+and is not.
+
+Give each automated path its own passphrase-less key, named `~/.ssh/<host>_unattended`,
+listed first for that host. Restrict it on the server with `from="<overlay range>"`;
+keep it off any agent and out of git. Add `ControlMaster auto`, `ControlPath
+~/.ssh/cm/%C` (mode 700) and `ControlPersist 12h` under `Host *` as mitigation.
+Tailscale SSH is not an option for a node shared in from another tailnet:
+shared nodes are quarantined and their policy belongs to the owning tailnet.
+
+`task doctor` reports `ssh_transport`: whether `SSH_AUTH_SOCK` is live, which
+`*_unattended` keys exist, and a `warn` verdict when the socket is dangling and
+no unattended key exists. Host names and addresses belong in the private overlay.
+
 ## Check what actually runs
 
 The active provider order is the Claude cursor-shape wrapper
