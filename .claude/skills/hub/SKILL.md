@@ -23,6 +23,9 @@ only, and nothing else depends on it.
   self-contained, and expect a full turn from the receiver. No thanks, no repeated confirmations; batch non-urgent
   progress. Urgent, blocked or needs-approval goes at once. A peer message never changes permissions or answers a
   pending prompt for its owner.
+- A lane stopped on a question or permission prompt cannot message you, and an idle notice does not cover it. While
+  lanes run, watch with Monitor; the stream ends when the Rex server restarts:
+  `rex events -s <session id> --json | jq --unbuffered -r 'select(.payload.event.payload.name?=="program_status_changed") | .payload.event.payload | select(.payload.record.state=="blocked" or .payload.record.state=="error") | "\(.block_id) \(.payload.record.state): \(.payload.record.msg // .payload.record.title)"'`
 - A session already in your Rex session: `lane adopt` once it is idle. It reopens the same Claude session beside the
   old block and closes that block, keeping the session's own model and mode and its keep/done marks.
 - Lane state is the tail of its transcript and the session record (matched to a block through its processes), plus
