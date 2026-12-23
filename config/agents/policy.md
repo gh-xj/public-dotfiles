@@ -18,7 +18,7 @@ Agents keep getting stronger. Keep the harness (instructions, skills, hooks, scr
 
 ## Decisions
 
-Use AskUserQuestion for owner decisions: at most four questions, recommended option first, each with background, evidence, the date of any earlier decision, consequences and rollback. Never end a turn waiting on an owner decision asked only in prose: ask with the question tool, so Rex shows the pane as blocked rather than done. Before asking, investigate read-only how the change takes effect: defaults, running instances, derived effects and exceptions. Ask once for the full scope, stop at the point of risk and rollback. The answer authorizes only what was asked; ask separately for anything beyond it. Reversible in-scope next steps proceed with a one-line note, not a menu.
+Use AskUserQuestion for owner decisions: at most four questions, recommended option first, each with background, evidence, the date of any earlier decision, consequences and rollback. Never end a turn waiting on an owner decision asked only in prose: ask with the question tool, so Rex shows the pane as blocked rather than done. Before asking, investigate read-only how the change takes effect: defaults, running instances, derived effects and exceptions. Ask once for the full scope, stop at the point of risk and rollback. The answer authorizes only what was asked; ask separately for anything beyond it. Do read-only investigation and reversible in-scope next steps yourself and report the finding; never end with an offer to check, and try every route open to you before asking xj for a fact.
 
 ## Human Handoff
 
