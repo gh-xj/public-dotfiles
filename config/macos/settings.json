@@ -442,6 +442,9 @@
       "Workspace.lightThemeID": "merino-light",
       "Workspace.paneDensity": "compact",
       "Workspace.paneHeaderVisibility": "always",
+      "Workspace.programActivityStatusPreferences": {
+        "$data": "eyJibG9ja2VkIjp7ImJhZGdlc0RvY2tJY29uIjp0cnVlLCJwbGF5c1NvdW5kIjp0cnVlLCJzaG93c0luVGFicyI6dHJ1ZSwiaXNFbmFibGVkIjp0cnVlLCJzaG93c05vdGlmaWNhdGlvbiI6ZmFsc2UsInNvdW5kIjoiYXR0ZW50aW9uIn0sImRvbmUiOnsiYmFkZ2VzRG9ja0ljb24iOmZhbHNlLCJwbGF5c1NvdW5kIjp0cnVlLCJzaG93c0luVGFicyI6dHJ1ZSwiaXNFbmFibGVkIjp0cnVlLCJzaG93c05vdGlmaWNhdGlvbiI6dHJ1ZSwic291bmQiOiJzdWNjZXNzIn19"
+      },
       "Workspace.shellIconTheme": "default",
       "Workspace.showsActivePaneBorder": true,
       "Workspace.showsPaneHeaders": true,
