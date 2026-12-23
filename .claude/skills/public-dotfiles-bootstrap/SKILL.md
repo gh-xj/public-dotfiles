@@ -10,8 +10,6 @@ Router for restoring and auditing the public, standalone Mac baseline.
 ## Route Elsewhere
 
 - General app cleanup: `config-manager`.
-- Cross-surface persistence: `harness-router`.
-- Generic skill design: `skill-builder`.
 - Sensitive, account-bound, company/private, secret-adjacent, session, cache,
   credential, or machine-local state: the private owner.
 

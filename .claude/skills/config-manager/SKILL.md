@@ -27,8 +27,8 @@ symlink; edit the repo source.
 2. Edit repo sources only, then run `task check`, `task plan` and
    `task doctor`. Run `task apply` only when asked. `task apps` may prompt and
    needs a human.
-3. Commit per `AGENTS.md`: lead session on `main`, `agent/*` worktrees
-   otherwise, explicit paths, no amend, rebase, reset or push without direction.
+3. Commit per `AGENTS.md` and any machine-level branch rule: explicit paths, no
+   amend, rebase, reset or push without direction.
 4. After a non-trivial change, update the doc an agent reads next time
    (`docs/`, not a new file per change).
 

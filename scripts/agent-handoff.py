@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand a human-only command to xj through a Rex split pane, and report back when it has run.
+"""Hand a human-only command to xj through a floating Rex layer (or a split pane with --split), and report back when it has run.
 
 The pane prints why above an editable, pre-filled prompt. xj reads it and presses Enter; the exit
 status then lands in a status file. Run with --wait in the background and the harness re-invokes the

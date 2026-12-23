@@ -32,8 +32,8 @@ Representative live paths:
 
 Rules:
 
-- `$HOME/.claude/settings.json` is initialized from the public seed; the live
-  writable file belongs to Claude runtime after first activation
+- `$HOME/.claude/settings.json` stays writable; where the module is enabled, a
+  switch merges the public declaration into it (see `docs/agent-config.md`)
 
 - each live path has exactly one owner
 - `public-dotfiles` owns public-safe comfort config, even when it is opinionated

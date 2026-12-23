@@ -104,9 +104,12 @@ stream_max_retries = 0
                 args = [CODEX, "exec", "--json", "--ephemeral", "--skip-git-repo-check"]
                 if bypass:
                     args.append("--dangerously-bypass-approvals-and-sandbox")
+                node = shutil.which("node")  # a node-script codex needs it; codex exec also reads an open stdin
+                child_path = ":".join(filter(None, [node and str(Path(node).resolve().parent),
+                                                    "/usr/bin:/bin:/usr/sbin:/sbin"]))
                 result = subprocess.run(
-                    [*args, "offline fixture"], cwd=root, capture_output=True, text=True, timeout=20,
-                    env={"HOME": str(root), "CODEX_HOME": str(codex_home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                    [*args, "offline fixture"], cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20,
+                    env={"HOME": str(root), "CODEX_HOME": str(codex_home), "PATH": child_path,
                          "NO_PROXY": "127.0.0.1", "HTTPS_PROXY": "http://127.0.0.1:1", "HTTP_PROXY": "http://127.0.0.1:1"},
                 )
             finally:

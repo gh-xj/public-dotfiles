@@ -200,7 +200,8 @@ notes allowed). Active: `pending`, `partially-landed`. Inactive: `stale`,
 `task doctor` lists the active proposals as `upstream_proposals.pending` and
 filenames that are not `YYYY-MM-DD-topic.md` as `malformed_proposals`. The owner pastes them into
 the lead session, which re-implements on current `main`. After pulling the
-change, delete the proposal and the overlay copy together; doctor reports any
+change, move the proposal to `.upstream/archive/` with a line in its
+`INDEX.txt` and delete the overlay copy together; doctor reports any
 overlay marker left without its proposal, or whose proposal is `stale`, `landed`,
 `superseded` or `private-owned` (`deferred` stays valid), as `stale_overlay_markers`, and one
 that is not a dated slug as `malformed_overlay_markers`. Overlays

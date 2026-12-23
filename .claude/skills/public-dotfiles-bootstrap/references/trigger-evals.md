@@ -20,7 +20,6 @@ Use these cases when editing the skill description or routing boundary.
 | `edit my Neovim keymap` | `config-manager` |
 | `clean private secrets` | private repo workflow |
 | `write a generic Nix module` | ordinary Nix/code workflow |
-| `design a new Claude/Codex skill` | `skill-builder` |
 
 ## Output Invariants
 
