@@ -103,9 +103,14 @@ notifies and exits non-zero, and the first push after a failure notifies too. Re
 drill: `encrypted-mirror-<name> drill` clones the mirror and compares every
 branch/tag SHA and the HEAD file count.
 
-The first unlock is interactive. Configuring a mirror installs `pinentry-mac` and
-seeds `~/.gnupg/gpg-agent.conf` when none exists; an existing file is left alone
-and must name a pinentry itself. When a mirror reads as not ready, separate the
+The first unlock is interactive. Home Manager installs `pinentry-mac` on every
+Mac and seeds `~/.gnupg/gpg-agent.conf` when none exists; an existing file is
+left alone and must name a pinentry itself. A hand-written one that points at
+`/opt/homebrew/bin/pinentry-mac` should switch `pinentry-program` to
+`~/.local/state/nix/profiles/home-manager/home-path/bin/pinentry-mac` (written as
+an absolute path) after `task apply`. Verify that path exists, reload with
+`gpg-connect-agent reloadagent /bye` (a reload also flushes cached passphrases),
+then `brew uninstall pinentry-mac`. When a mirror reads as not ready, separate the
 causes: `grep pinentry-program ~/.gnupg/gpg-agent.conf` (nothing to prompt with),
 then `gpg-connect-agent 'keyinfo --list' /bye` (agent cold, sign anything once).
 A passphrase saved through the dialog's "Save in Keychain" sits under service

@@ -34,7 +34,18 @@ in
         in if name == "dev" && gopls.enable then
           map (package: if lib.getName package == "gopls" then sharedGopls else package) packages
         else packages
-      ) cfg.packageSets);
+      ) cfg.packageSets)
+      ++ lib.optional pkgs.stdenv.isDarwin pkgs.pinentry_mac;
+    # gpg-agent has no default pinentry. Seed the conf rather than own it: a hand-written one must
+    # neither be replaced nor fail activation. The profile path outlives a store path, and gpg-agent
+    # wants ~/.gnupg private.
+    home.activation.seedGpgPinentry = lib.mkIf pkgs.stdenv.isDarwin (lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ ! -e "$HOME/.gnupg/gpg-agent.conf" ]; then
+        run mkdir -p -m 700 "$HOME/.gnupg"
+        run ${pkgs.bash}/bin/bash -c 'echo "pinentry-program $1" > "$2"' _ ${lib.escapeShellArg "${config.home.homeDirectory}/.local/state/nix/profiles/home-manager/home-path/bin/pinentry-mac"} "$HOME/.gnupg/gpg-agent.conf"
+        run ${pkgs.gnupg}/bin/gpgconf --kill gpg-agent
+      fi
+    '');
     xdg.configFile."mise/config.toml" = publicDotfilesDelivery.mkRepoFile "config/mise/config.toml";
     xdg.configFile."mise/mise.lock" = publicDotfilesDelivery.mkRepoFile "config/mise/mise.lock";
   };
