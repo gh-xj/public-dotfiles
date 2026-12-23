@@ -279,7 +279,6 @@ floating:
     com.microsoft.edgemac,
     com.openai.atlas,
     org.mozilla.firefox,
-    dev.zed.Zed,
     com.readdle.PDFExpert-Mac,
     company.thebrowser.Browser,
   ]

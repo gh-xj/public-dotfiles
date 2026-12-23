@@ -17,7 +17,7 @@ return {
     end,
   },
 
-  -- Zed-aligned multicursor; Esc clears cursors only while some exist.
+  -- Multicursor; Esc clears cursors only while some exist.
   {
     "jake-stewart/multicursor.nvim",
     branch = "1.0",

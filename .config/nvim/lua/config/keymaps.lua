@@ -6,11 +6,11 @@ for _, lhs in ipairs({ "<C-h>", "<C-j>", "<C-k>", "<C-l>" }) do
   pcall(vim.keymap.del, "n", lhs)
 end
 
--- ===== Movement (shared with Zed, see docs/zed.md) =====
+-- ===== Movement =====
 map({ "n", "x" }, "J", "5gj", { desc = "Down 5 display lines" })
 map({ "n", "x" }, "K", "5gk", { desc = "Up 5 display lines" })
 map("n", "t", "zt", { desc = "Scroll cursor line to top" })
--- Zed fold-at-level N closes regions at depth N, which is foldlevel N-1.
+-- Fold-at-level N closes regions at depth N, which is foldlevel N-1.
 for i = 1, 4 do
   map("n", "z" .. i, function() vim.wo.foldlevel = i - 1 end, { desc = "Fold at level " .. i })
 end

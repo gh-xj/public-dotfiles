@@ -121,32 +121,6 @@
       ]
     },
     {
-      "description": "Zed: Convert Ctrl + S to Ctrl + Tab",
-      "manipulators": [
-        {
-          "type": "basic",
-          "conditions": [
-            {
-              "type": "frontmost_application_if",
-              "bundle_identifiers": ["^dev\\.zed\\.Zed$"]
-            }
-          ],
-          "from": {
-            "key_code": "s",
-            "modifiers": {
-              "mandatory": ["control"]
-            }
-          },
-          "to": [
-            {
-              "key_code": "tab",
-              "modifiers": ["control"]
-            }
-          ]
-        }
-      ]
-    },
-    {
       "description": "Extend Ctrl + W to delete word only in text fields",
       "manipulators": [
         {
@@ -156,7 +130,6 @@
               "type": "frontmost_application_unless",
               "bundle_identifiers": [
                 "dev.warp.Warp-Stable",
-                "^dev\\.zed\\.Zed$",
                 "com.mitchellh.ghostty"
               ]
             }

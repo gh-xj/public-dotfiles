@@ -51,7 +51,7 @@ return {
         end,
       },
       servers = {
-        -- Zed-aligned g-keys; K is the five-line jump (config/keymaps.lua).
+        -- g-keys; K is the five-line jump (config/keymaps.lua).
         ["*"] = {
           keys = {
             { "K", false },
@@ -100,7 +100,7 @@ return {
   { "mason-org/mason.nvim", opts = { PATH = "append" } },
 
   -- Format on save is enabled only for Go and JSON (config/autocmds.lua);
-  -- these formatters match Zed.
+  -- Formatters for those filetypes.
   {
     "stevearc/conform.nvim",
     opts = {

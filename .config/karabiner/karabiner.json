@@ -381,7 +381,6 @@
                                     {
                                         "bundle_identifiers": [
                                             "dev.warp.Warp-Stable",
-                                            "^dev\\.zed\\.Zed$",
                                             "com.mitchellh.ghostty"
                                         ],
                                         "type": "frontmost_application_unless"

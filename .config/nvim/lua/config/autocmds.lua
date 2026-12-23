@@ -16,7 +16,7 @@ autocmd("FileType", {
   end,
 })
 
--- Markdown wrap/prefix helpers (Zed snippets parity).
+-- Markdown wrap/prefix helpers.
 autocmd("FileType", {
   group = augroup("markdown_keys"),
   pattern = "markdown",
@@ -32,7 +32,7 @@ autocmd("FileType", {
   end,
 })
 
--- Format on save only for Go and JSON, matching Zed.
+-- Format on save only for Go and JSON.
 autocmd("FileType", {
   group = augroup("format_on_save"),
   pattern = { "go", "json" },
@@ -41,7 +41,7 @@ autocmd("FileType", {
   end,
 })
 
--- Zed-style autosave: write a modified file buffer one second after the last
+-- Autosave: write a modified file buffer one second after the last
 -- normal-mode change, and immediately when leaving the buffer or Neovim.
 local timers = {}
 local function save(buf)

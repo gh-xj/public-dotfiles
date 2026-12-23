@@ -7,7 +7,7 @@ return {
     },
   },
 
-  -- Zed-style breadcrumbs: file path and the enclosing symbols in each window's winbar.
+  -- Breadcrumbs: file path and the enclosing symbols in each window's winbar.
   {
     "nvim-lualine/lualine.nvim",
     opts = function(_, opts)

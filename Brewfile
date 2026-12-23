@@ -7,12 +7,11 @@ brew "atuin" # needs: .zsh/bootstrap.zsh history
 brew "duti" # needs: config/macos/default-openers.duti
 brew "pngpaste" # needs: nvim markdown image paste
 
-cask "font-symbols-only-nerd-font" # needs: Ghostty and Zed fonts
-cask "font-recursive-mono-nerd-font" # needs: RecMono* Nerd Font in Ghostty and Zed
-cask "font-monaspace" # needs: Zed buffer font
+cask "font-symbols-only-nerd-font" # needs: Ghostty fonts
+cask "font-recursive-mono-nerd-font" # needs: RecMono* Nerd Font in Ghostty
+cask "font-monaspace" # needs: Monaspace Argon in editor settings
 cask "ghostty" # needs: .config/ghostty
 cask "rex-app" # needs: .config/rex
-cask "zed" # needs: .config/zed
 cask "karabiner-elements" # needs: .config/karabiner
 cask "amethyst" # needs: .config/amethyst
 cask "raycast" # needs: .config/raycast

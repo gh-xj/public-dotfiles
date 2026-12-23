@@ -207,7 +207,7 @@ local commit: see [upstream proposals](downstream-composition.md#upstream-propos
 Linux/x86_64) and requires `zsh` only off Linux. The flake exposes
 `homeConfigurations.example-linux` (from `hosts/example-linux.nix`) and
 `checks.x86_64-linux.example-home`; `task check` evaluates it without a Linux
-builder and fails if a Darwin-only delivery (amethyst, karabiner, raycast, zed,
+builder and fails if a Darwin-only delivery (amethyst, karabiner, raycast,
 ghostty) leaks into it. Darwin-only modules (`apfs-size`, `macos-settings`,
 `default-openers`, Ghostty, app config trees) are guarded by
 `pkgs.stdenv.isDarwin`; there is no nix-darwin and no Brewfile step on Linux.

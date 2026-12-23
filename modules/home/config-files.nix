@@ -61,10 +61,6 @@ in
       "karabiner" = mkRepoTree ".config/karabiner";
       "raycast/scripts" = mkRepoTree ".config/raycast/scripts";
       "xj_public_raycast_scripts" = mkRepoTree ".config/raycast/scripts";
-      "zed/settings.json" = mkRepoFile ".config/zed/settings.json";
-      "zed/keymap.json" = mkRepoFile ".config/zed/keymap.json";
-      "zed/tasks.json" = mkRepoFile ".config/zed/tasks.json";
-      "zed/snippets/markdown.json" = mkRepoFile ".config/zed/snippets/markdown.json";
     };
   };
 }

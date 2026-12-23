@@ -14,7 +14,6 @@ __pycache__/
 .claude/settings.local.json
 /result
 /result-*
-.config/zed/prompts/**/*.mdb/lock.mdb
 /.docs/human-requests
 /docs/human-requests
 # nvim runtime artifacts (plugins live in ~/.local/share/nvim; lazy-lock.json is tracked)

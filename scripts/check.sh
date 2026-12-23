@@ -29,7 +29,7 @@ nix_cmd flake check --no-write-lock-file
 # Linux has no builder here: evaluate only, and require the Darwin-only deliveries to be absent.
 nix_cmd eval --no-write-lock-file .#homeConfigurations.example-linux.activationPackage.drvPath >/dev/null
 linux_files="$(nix_cmd eval --no-write-lock-file --json .#homeConfigurations.example-linux.config.xdg.configFile --apply builtins.attrNames)"
-case "$linux_files" in *amethyst*|*karabiner*|*raycast*|*zed*|*ghostty*) printf 'Darwin-only config leaked into Linux home: %s\n' "$linux_files" >&2; exit 1 ;; esac
+case "$linux_files" in *amethyst*|*karabiner*|*raycast*|*ghostty*) printf 'Darwin-only config leaked into Linux home: %s\n' "$linux_files" >&2; exit 1 ;; esac
 linux_stub="$(nix_cmd eval --no-write-lock-file --raw '.#homeConfigurations.example-linux.config.xdg.configFile."xj/zsh/home-manager.generated.zsh".text')"
 case "$linux_stub" in *'source "$XDG_STATE_HOME/nix/profiles/home-manager/home-path/etc/profile.d/hm-session-vars.sh"'*) ;; *) printf 'Linux zsh stub does not source hm-session-vars.sh\n' >&2; exit 1 ;; esac
 generation="$(nix_cmd build --no-link --print-out-paths .#)"

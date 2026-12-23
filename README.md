@@ -52,7 +52,6 @@ See [docs/bootstrap.md](docs/bootstrap.md) for the direct public bootstrap path
 and package set selection.
 See [docs/default-openers.md](docs/default-openers.md) for durable Markdown/PDF
 opening preferences.
-See [docs/zed.md](docs/zed.md) for the graphical review workflow and Neovim-aligned keys.
 See [docs/cjk-input.md](docs/cjk-input.md) for Chinese input with Vim-mode editors
 and the Karabiner input-source rules.
 See [docs/spacefn-hyper-layer.md](docs/spacefn-hyper-layer.md) for the space-held

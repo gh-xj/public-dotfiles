@@ -1,4 +1,4 @@
--- One Dark / One Light to match Ghostty and Zed. The variant follows
+-- One Dark / One Light to match Ghostty. The variant follows
 -- 'background', which Nvim tracks from the terminal (see config/autocmds.lua).
 return {
   { "folke/tokyonight.nvim", enabled = false },
