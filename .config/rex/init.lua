@@ -152,26 +152,27 @@ rex.bind("vimcopy/enter", "copy_yank")
 rex.bind("vimcopy/shift+j", "pane.copy_mode.move", { to = "down", count = 5 })
 rex.bind("vimcopy/shift+k", "pane.copy_mode.move", { to = "up", count = 5 })
 
--- fzf URL picker (tmux-fzf-url: prefix + u). Opens a split below, fzf-selects URLs
--- from the source pane's screen + scrollback, `open`s them, split closes on exit.
+-- fzf URL picker (tmux-fzf-url: prefix + u). Opens a floating layer over the window,
+-- fzf-selects URLs from the source pane's screen + scrollback, `open`s them, and closes on exit.
 rex.action{ name = "fzf_url", title = "Pick URL from Pane (fzf)", run = function(ctx)
   local source_block = ctx.block_id or rex.block_id
   if not source_block then error("fzf_url: no source block", 0) end
   local script = os.getenv("HOME") .. "/.config/rex/fzf-url.sh"
-  local split, err = rex.session.new_split{
-    anchor_id = source_block,
-    direction = "vertical",
-    side = "after",
-    ratio = 0.6, -- The source (top) block gets 60%.
+  local source, err = rex.session.describe_block{ block_id = source_block }
+  if not source then error("fzf_url: " .. tostring(err), 0) end
+  local layer
+  layer, err = rex.session.new_layer{
+    window_id = source.block.window_id,
+    bounds = { 0.15, 0.2, 0.7, 0.6 },
     focus = true,
     layout = rex.layout.block{
       flavor = "com.superlogical.terminal.shell",
       label = "fzf-url",
-      options = { command = { script, source_block } },
+      options = { shell = "none", command = { script, source_block } },
     },
   }
-  if err then error("fzf_url: " .. err, 0) end
-  return split
+  if not layer then error("fzf_url: " .. tostring(err), 0) end
+  return layer
 end }
 rex.bind("ctrl+s>u", "fzf_url")
 
