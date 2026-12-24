@@ -52,4 +52,10 @@ out+="${bold_cyan}${path}${reset}"
 # [time] is Starship's right_format; a status line cannot right-align.
 out+="  ${bold_yellow}$(date +%H:%M:%S)${reset}"
 
+# The silent mark for the pending list (ctrl+s i); only spawn python when something is listed.
+pending_files=("$HOME"/.local/state/public-dotfiles/pending/*.json)
+if [[ -e "${pending_files[0]}" && -x "$HOME/.local/bin/agent-pending" ]]; then
+  count=$("$HOME/.local/bin/agent-pending" count 2>/dev/null)
+  [[ "$count" =~ ^[1-9][0-9]*$ ]] && out+=" 待办 ${count}"
+fi
 printf '%s' "$out"

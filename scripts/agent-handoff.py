@@ -131,6 +131,12 @@ def main():
             raise SystemExit("rex split failed: " + made.stderr.strip())
         block = json.loads(made.stdout)["block_ids"][0]
     info = {"block": block, "layer": layer_id, "command": line, "status_file": str(status)}
+    # Also list it, so it can be found again; the list drops it once the status file exists.
+    listed = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "agent-pending.py"), "add",
+                             "在 handoff pane 里确认并回车: " + args.label, "--why", args.why, "--block", block,
+                             "--done-file", str(status)], capture_output=True, text=True)
+    if listed.returncode:
+        print("agent-pending add failed: " + listed.stderr.strip()[-200:], file=sys.stderr)
     if not args.wait:
         print(json.dumps(info))
         print("已预填，等 xj 回车。用 --wait（后台运行）可在执行完成时被唤醒。", file=sys.stderr)

@@ -59,6 +59,15 @@ rex.bind("ctrl+s>/", "client.find.open")
 rex.bind("ctrl+s>f", "pane.float")
 rex.bind("ctrl+s>shift+t", "session.undo_close")
 
+-- One floating list of everything waiting for me (scripts/agent-pending.py).
+rex.action{ name = "pending", title = "Pending: what is waiting for me", run = function(ctx)
+  local cli = (os.getenv("HOME") or "") .. "/.local/bin/agent-pending"
+  local result, err = rex.exec({ cli, "float", "--block", ctx.block_id, "--client", ctx.client_id or "" })
+  if not result then error("pending: " .. tostring(err), 0) end
+  if not result.ok then error("pending: " .. result.stderr, 0) end
+end }
+rex.bind("ctrl+s>i", "pending")
+
 -- Copy mode (tmux copy-mode-vi habits). Rex's copy mode keys live in the client,
 -- so wrap enter/exit with a non-exclusive "vimcopy" mode that adds the extras.
 rex.action{ name = "copy_enter", title = "Copy Mode: Enter", run = function()
