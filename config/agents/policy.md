@@ -31,6 +31,7 @@ Empty results, zeros, green checks and success responses are not evidence on the
 
 ## Execution
 
+- Ask before destructive, irreversible, external or production actions.
 - In terminal capture output (e.g. `rex capture`) of an idle Claude pane, text after the prompt may be a prompt suggestion, not a user draft. Capture twice, because a suggestion changes between captures, and never report it as the user's message.
 
 ## Working Rules
