@@ -2,7 +2,7 @@
 """Things waiting for a human, listed in one floating Rex layer.
 
 Items are small JSON files; adding one is silent. An item leaves the list when it is marked done,
-when its done file appears or its Rex block is gone, or when it expires. Every removal is appended
+when its done file appears (or the pane that would write it is gone), or when it expires. Every removal is appended
 to history.jsonl, so an expired item can still be found. `check`, run by a launchd job, also drops a
 Gmail draft item once the draft has been sent or deleted; it only reads mail, through gws.
 """
@@ -48,9 +48,14 @@ def rex_json(*args):
         return None
 
 
+def inspect(block, *args):
+    # A bare block ID resolves only inside the caller's own session; naming it as the session finds it anywhere.
+    return ("block", "inspect", "-s", block, block, *args)
+
+
 def locate(block):
     """session, window and a readable position for a block; empty when Rex cannot say."""
-    info = rex_json("block", "inspect", block, "--json")
+    info = rex_json(*inspect(block, "--json"))
     if not info:
         return {}
     session, window = info["session_id"], info["block"].get("window_id")
@@ -64,7 +69,7 @@ def locate(block):
 
 
 def block_gone(block):
-    done = rex("block", "inspect", block, "--json")
+    done = rex(*inspect(block, "--json"))
     # Only a definite "not found" removes an item; a server that does not answer keeps it.
     return done.returncode != 0 and "not found" in done.stderr
 
@@ -89,7 +94,8 @@ def items():
             remove(path, item, "done")
         elif time.time() >= item["expires"]:
             remove(path, item, "expired")
-        elif item.get("block") and block_gone(item["block"]):
+        # Only a handoff (it has a done file) dies with its pane; other items still wait for the human.
+        elif item.get("done_file") and item.get("block") and block_gone(item["block"]):
             remove(path, item, "block closed")
         else:
             live.append(item)

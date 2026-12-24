@@ -60,3 +60,19 @@ with tempfile.TemporaryDirectory() as tmp:
     watched()
     mail(drafts=gone, threads={"messages": [{"labelIds": ["SENT"], "internalDate": "1000"}]})
     assert run("check").returncode == 0 and history()[-1] == "draft deleted", "an older sent mail is not this draft"
+
+    # Panes: a fake rex that, like the real one, finds another session's block only when told where to look.
+    rex = home / "bin/rex"
+    rex.write_text(f"#!{sys.executable}\n"
+                   "import sys\n"
+                   "a = sys.argv[1:]\n"
+                   "block = a[4] if a[2:3] == ['-s'] else a[2]\n"
+                   "if block == 'block:alive' and a[2:4] == ['-s', block]:\n"
+                   "    sys.exit(print('{\\\"session_id\\\": \\\"s\\\", \\\"block\\\": {}}'))\n"
+                   "sys.exit(f'Error: block target \"{block}\" not found')\n")
+    rex.chmod(0o755)
+    run("add", "handoff-alive", "--block", "block:alive", "--done-file", str(home / "never"))
+    run("add", "handoff-gone", "--block", "block:gone", "--done-file", str(home / "never"))
+    run("add", "manual-gone", "--block", "block:gone")
+    listed = run("list").stdout
+    assert "handoff-alive" in listed and "manual-gone" in listed and "handoff-gone" not in listed, listed
