@@ -29,8 +29,10 @@ def root():
 
 
 def rex(*args):
-    # A pane opened by a GUI-launched Rex server may not have ~/.local/bin on PATH.
-    binary = shutil.which("rex") or str(Path.home() / ".local/bin/rex")
+    # A GUI-launched Rex server has a narrow PATH that may not include the CLI.
+    fallbacks = (str(Path.home() / ".local/bin/rex"), "/opt/homebrew/bin/rex", "/usr/local/bin/rex")
+    binary = (os.getenv("REX_CLI") or shutil.which("rex")
+              or next((path for path in fallbacks if os.access(path, os.X_OK)), "rex"))
     try:
         return subprocess.run([binary, *args], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -75,7 +77,7 @@ def remove(path, item, outcome):
         history.write(json.dumps({**item, "outcome": outcome, "closed": time.time()}, ensure_ascii=False) + "\n")
 
 
-def items(check_blocks=True):
+def items():
     live = []
     for path in root().glob("*.json"):
         try:
@@ -86,7 +88,7 @@ def items(check_blocks=True):
             remove(path, item, "done")
         elif time.time() >= item["expires"]:
             remove(path, item, "expired")
-        elif check_blocks and item.get("block") and block_gone(item["block"]):
+        elif item.get("block") and block_gone(item["block"]):
             remove(path, item, "block closed")
         else:
             live.append(item)
@@ -213,7 +215,7 @@ def main():
     a.add_argument("--ttl-hours", type=float, default=DEFAULT_TTL_HOURS)
     sub.add_parser("done", help="remove an item").add_argument("id")
     sub.add_parser("list", help="print the open items")
-    sub.add_parser("count", help="number of open items, without asking Rex")
+    sub.add_parser("count", help="number of open items")
     f = sub.add_parser("float", help="open the list in a floating layer")
     f.add_argument("--block", default=os.getenv("REX_BLOCK", ""))
     f.add_argument("--client", default="")
@@ -227,7 +229,7 @@ def main():
     elif args.verb == "list":
         print(render(items()))
     elif args.verb == "count":
-        print(len(items(check_blocks=False)))
+        print(len(items()))
     elif args.verb == "float":
         open_float(args.block, args.client)
     else:
