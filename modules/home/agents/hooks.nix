@@ -31,6 +31,24 @@ in
       ".local/share/claude-shape/claude" = mkRepoFile "scripts/claude-shape.py";
     };
     home.packages = [ paneTitle session ];
+    # Clears pending-list items that resolved on their own (a sent Gmail draft). Read-only towards mail;
+    # agent-job records a failed check for doctor.
+    launchd.agents.agent-pending-check = lib.mkIf pkgs.stdenv.isDarwin {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "${config.home.homeDirectory}/.local/bin/agent-job" "pending-check" "--expires" "1h" "--timeout" "5m" "--"
+          "${config.home.homeDirectory}/.local/bin/agent-pending" "check"
+        ];
+        StartInterval = 600;
+        ProcessType = "Background";
+        LowPriorityIO = true;
+        Nice = 10;
+        # gws and its node runtime come from mise.
+        EnvironmentVariables.PATH =
+          "${config.home.homeDirectory}/.local/share/mise/shims:${config.home.homeDirectory}/.local/state/nix/profiles/home-manager/home-path/bin:/usr/bin:/bin";
+      };
+    };
     home.activation.mergeCodexHooks = lib.mkIf config.xj.publicDotfiles.agents.codexHooks.seed.enable (mkMergedSettingsActivation {
       target = "${config.home.homeDirectory}/.codex/hooks.json";
       targetDir = "${config.home.homeDirectory}/.codex";

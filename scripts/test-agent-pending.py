@@ -30,3 +30,33 @@ with tempfile.TemporaryDirectory() as tmp:
     # Without a reachable Rex server an item tied to a block stays: only "not found" removes it.
     run("add", "handoff", "--block", "block:nope")
     assert "handoff" in run("list").stdout
+
+    # Gmail drafts: a fake gws answers from a file the test rewrites.
+    fake = home / "bin/gws"
+    fake.parent.mkdir()
+    fake.write_text(f"#!{sys.executable}\n"
+                    "import json, pathlib, sys\n"
+                    f"print(json.dumps(json.loads(pathlib.Path({str(home / 'mail.json')!r}).read_text())[sys.argv[3]]))\n")
+    fake.chmod(0o755)
+    env["PATH"] = f"{fake.parent}:{env['PATH']}"
+    mail = lambda **answers: (home / "mail.json").write_text(json.dumps(answers))
+    gone = {"error": {"code": 404, "message": "not found"}}
+    denied = {"error": {"code": 401, "message": "no credentials"}}
+    draft = {"message": {"id": "m2", "threadId": "t1"}}
+    mail(drafts=denied)
+    assert run("add", "reply", "--gmail-draft", "d1").returncode, "an unwatchable draft is not listed"
+
+    def watched():
+        mail(drafts=draft)
+        return run("add", "reply", "--block", "", "--gmail-draft", "d1").stdout.strip()
+
+    identifier = watched()
+    assert run("check").returncode == 0 and identifier in run("list").stdout, "an unsent draft stays"
+    for answers in ({"drafts": denied}, {"drafts": gone, "threads": gone}):
+        mail(**answers)
+        assert run("check").returncode and "自动检查失败" in run("list").stdout, answers
+    mail(drafts=gone, threads={"messages": [{"labelIds": ["SENT"], "internalDate": "9999999999000"}]})
+    assert run("check").returncode == 0 and history()[-1] == "sent"
+    watched()
+    mail(drafts=gone, threads={"messages": [{"labelIds": ["SENT"], "internalDate": "1000"}]})
+    assert run("check").returncode == 0 and history()[-1] == "draft deleted", "an older sent mail is not this draft"

@@ -3,7 +3,8 @@
 
 Items are small JSON files; adding one is silent. An item leaves the list when it is marked done,
 when its done file appears or its Rex block is gone, or when it expires. Every removal is appended
-to history.jsonl, so an expired item can still be found.
+to history.jsonl, so an expired item can still be found. `check`, run by a launchd job, also drops a
+Gmail draft item once the draft has been sent or deleted; it only reads mail, through gws.
 """
 import argparse
 import json
@@ -95,18 +96,87 @@ def items():
     return sorted(live, key=lambda item: item["created"])
 
 
-def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAULT_TTL_HOURS):
+def gws(config, resource, params):
+    """One read-only Gmail call: (result, None), or (None, error dict)."""
+    env = dict(os.environ, GOOGLE_WORKSPACE_CLI_CONFIG_DIR=config)
+    command = ["gws", "gmail", "users", resource, "get", "--params", json.dumps({"userId": "me", **params})]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=60, env=env)
+        answer = json.loads(done.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        return None, {"code": None, "message": type(error).__name__}
+    if "error" in answer:
+        return None, answer["error"]
+    return (answer, None) if done.returncode == 0 else (None, {"code": None, "message": "gws failed"})
+
+
+def gmail_outcome(item):
+    """"sent" or "draft deleted" once the draft is gone, None while it waits. Raises if unknown."""
+    mail = item["gmail"]
+    _, error = gws(mail["config"], "drafts", {"id": mail["draft"], "format": "minimal"})
+    if not error:
+        return None
+    if error.get("code") != 404:
+        raise RuntimeError(f"{error.get('code')} {error.get('message')}")
+    # A wrong account also answers 404, so the draft only counts as gone if its thread is readable.
+    thread, error = gws(mail["config"], "threads", {"id": mail["thread"], "format": "minimal"})
+    if error:
+        if error.get("code") == 404 and mail.get("alone"):
+            return "draft deleted"  # a thread that held only the draft disappears with it
+        raise RuntimeError(f"{error.get('code')} {error.get('message')}")
+    sent = any("SENT" in m.get("labelIds", []) and int(m.get("internalDate", 0)) / 1000 >= item["created"] - 60
+               for m in thread.get("messages", []))
+    return "sent" if sent else "draft deleted"
+
+
+def check():
+    failed = 0
+    for item in items():
+        if not item.get("gmail"):
+            continue
+        path = root() / f"{item['id']}.json"
+        try:
+            outcome = gmail_outcome(item)
+        except RuntimeError as error:
+            failed += 1
+            outcome, item["check_error"] = None, str(error)[:120]
+        else:
+            item.pop("check_error", None)
+        if outcome:
+            remove(path, item, outcome)
+        elif path.exists():  # do not resurrect an item marked done during the call
+            save(item)
+    return failed
+
+
+def save(item):
+    fd, name = tempfile.mkstemp(dir=root(), suffix=".tmp")
+    with os.fdopen(fd, "w") as handle:
+        json.dump(item, handle, ensure_ascii=False)
+    os.replace(name, root() / f"{item['id']}.json")
+
+
+def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAULT_TTL_HOURS, gmail=None):
     now = time.time()
     place = locate(block) if block else {}
     item = {"id": uuid.uuid4().hex[:8], "todo": todo, "why": why, "url": url,
             "where": where or place.get("where", ""), "session": place.get("session"),
             "window": place.get("window"), "block": block, "done_file": done_file,
             "created": now, "expires": now + ttl_hours * 3600}
-    fd, name = tempfile.mkstemp(dir=root(), suffix=".tmp")
-    with os.fdopen(fd, "w") as handle:
-        json.dump(item, handle, ensure_ascii=False)
-    os.replace(name, root() / f"{item['id']}.json")
+    if gmail:
+        item["gmail"] = gmail
+    save(item)
     return item["id"]
+
+
+def gmail_draft(config, draft):
+    """What `check` needs later; refuse to list a draft that cannot be watched."""
+    config = str(Path(config).expanduser())
+    found, error = gws(config, "drafts", {"id": draft, "format": "minimal"})
+    if error:
+        raise SystemExit(f"cannot read draft {draft}: {error.get('code')} {error.get('message')}")
+    thread = found["message"]["threadId"]
+    return {"config": config, "draft": draft, "thread": thread, "alone": thread == found["message"]["id"]}
 
 
 def done(identifier):
@@ -135,6 +205,8 @@ def render(listed):
             lines.append(f"    原因: {clean(item['why'])}")
         if item["url"]:
             lines.append(f"    链接: {clean(item['url'])}")
+        if item.get("check_error"):
+            lines.append(f"    自动检查失败: {clean(item['check_error'])}")
         lines.append(f"    剩余: {hours:.0f} 小时  id={item['id']}")
         lines.append("")
     return "\n".join(lines)
@@ -213,6 +285,9 @@ def main():
     a.add_argument("--block", default=os.getenv("REX_BLOCK", ""), help="pane to jump to (default: this one)")
     a.add_argument("--done-file", default="", help="the item is done once this file exists")
     a.add_argument("--ttl-hours", type=float, default=DEFAULT_TTL_HOURS)
+    a.add_argument("--gmail-draft", default="", help="draft id; the item is done once it is sent or deleted")
+    a.add_argument("--gws-config", default="~/.config/gws", help="gws config dir of the draft's account")
+    sub.add_parser("check", help="drop items whose check says they are done")
     sub.add_parser("done", help="remove an item").add_argument("id")
     sub.add_parser("list", help="print the open items")
     sub.add_parser("count", help="number of open items")
@@ -222,7 +297,12 @@ def main():
     sub.add_parser("ui").add_argument("--client", default="")
     args = p.parse_args()
     if args.verb == "add":
-        print(add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours))
+        mail = gmail_draft(args.gws_config, args.gmail_draft) if args.gmail_draft else None
+        print(add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours, mail))
+    elif args.verb == "check":
+        failed = check()
+        if failed:
+            raise SystemExit(f"{failed} item(s) could not be checked")
     elif args.verb == "done":
         if not done(args.id):
             raise SystemExit("no open item " + args.id)
