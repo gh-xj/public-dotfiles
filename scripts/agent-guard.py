@@ -3,7 +3,7 @@
 
 Subcommands (hooks pass the hook JSON on stdin):
   pre-tool   PreToolUse hook. Blocks (exit 2) a tool call whose input contains a
-             literal secret shape (age key, ops_ token, GitHub/API keys, PEM), a
+             literal secret shape (age key, ops_ token, GitHub/Slack/API keys, PEM), a
              `brew bundle` form that bulk-uninstalls, and
              an edit to a file that holds another session's uncommitted edits
              (per the post-edit ledgers), since one commit would sweep up both.
@@ -45,6 +45,8 @@ SECRETS = {
     "GitHub token": r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})",
     "Anthropic/OpenAI API key": r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{40,}",
     "AWS access key id": r"\bAKIA[0-9A-Z]{16}\b",
+    "Slack token": r"\bxox[abeoprs]-[A-Za-z0-9\-]{20,}",
+    "Google API key": r"\bAIza[0-9A-Za-z_\-]{35}",
     "private key block": r"-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{40,}",
 }
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}

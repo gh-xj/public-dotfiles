@@ -65,6 +65,16 @@ for name, key in (("Bash", "command"), ("exec_command", "cmd")):
     assert result.returncode == 2 and "pipefail" in result.stderr
 print("agent-guard blocks simple masked verification and keeps read-only inspection pipelines")
 
+# Synthetic keys, joined at run time so this file holds no key-shaped string.
+for kind, text, code in (("GitHub", "gh" + "p_" + "A" * 36, 2), ("Slack", "xo" + "xb-" + "1" * 12 + "-" + "D" * 24, 2),
+                         ("Google", "AI" + "za" + "E" * 35, 2), ("short Slack prefix", "xo" + "xb-docs", 0),
+                         ("short Google prefix", "AI" + "zaExample", 0)):
+    result = subprocess.run([sys.executable, str(repo / "scripts/agent-guard.py"), "pre-tool"],
+                            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo " + text}}),
+                            capture_output=True, text=True)
+    assert result.returncode == code and text not in result.stderr, (kind, result.returncode)
+print("agent-guard blocks GitHub, Slack and Google key shapes without echoing them")
+
 with tempfile.TemporaryDirectory(prefix="agent-guard-") as tmp:
     root = Path(tmp).resolve()
     link = root / "localtime"
