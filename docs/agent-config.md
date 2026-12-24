@@ -36,7 +36,8 @@ Live paths owned by Home Manager:
 - `~/.local/bin/agent-*` hook helpers
 
 `~/AGENTS.md`, `~/.claude/CLAUDE.md`, and `~/.codex/AGENTS.md` are all
-generated from the same public policy source, `config/agents/policy.md`, which
+generated from the same public policy source, `config/agents/policy.md` (plus a
+downstream overlay's `agents.policy.extraText`), which
 stays outside `.claude/` so Claude does not load it twice in this repo. The home
 root file exists so Codex sees the same baseline when it walks ancestor
 directories outside a repo.
