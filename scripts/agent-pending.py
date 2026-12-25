@@ -4,9 +4,14 @@
 Items are small JSON files; adding one is silent. An item leaves the list when it is marked done,
 when its done file appears (or the pane that would write it is gone), or when it expires. Every removal is appended
 to history.jsonl, so an expired item can still be found. `check`, run by a launchd job, also drops a
-Gmail draft item once the draft has been sent or deleted; it only reads mail, through gws.
+Gmail draft item once the draft has been sent or deleted (read through gws), and an item waiting for a
+reply once that mail reaches an AgentMail inbox. Both only read mail.
+
+The AgentMail key comes from AGENTMAIL_API_KEY or the login Keychain service
+`agent-pending-agentmail`; scope it to that one inbox with only message_read.
 """
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -18,6 +23,9 @@ import tempfile
 import termios
 import time
 import tty
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 
 DEFAULT_TTL_HOURS = 72
@@ -135,14 +143,50 @@ def gmail_outcome(item):
     return "sent" if sent else "draft deleted"
 
 
+def agentmail_key():
+    if os.getenv("AGENTMAIL_API_KEY"):
+        return os.environ["AGENTMAIL_API_KEY"]
+    try:
+        done = subprocess.run(["security", "find-generic-password", "-s", "agent-pending-agentmail", "-w"],
+                              capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def replies(wait, since):
+    """Mail from the awaited sender that arrived after `since`. Raises if unknown."""
+    key = agentmail_key()
+    if not key:
+        raise RuntimeError("no AgentMail key in the Keychain")
+    base = os.getenv("AGENTMAIL_API_URL") or "https://api.agentmail.to/v0"
+    query = {"from": wait["from"], "limit": 1,
+             "after": datetime.fromtimestamp(since, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    if wait.get("subject"):
+        query["subject"] = wait["subject"]
+    url = f"{base}/inboxes/{urllib.parse.quote(wait['inbox'], safe='')}/messages?{urllib.parse.urlencode(query)}"
+    request = urllib.request.Request(url, headers={"User-Agent": "agent-pending"})
+    request.add_unredirected_header("Authorization", "Bearer " + key)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)["messages"]
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"AgentMail {error.code} {error.reason}") from None
+    except (OSError, ValueError, KeyError) as error:
+        raise RuntimeError(f"AgentMail {type(error).__name__}") from None
+
+
 def check():
     failed = 0
     for item in items():
-        if not item.get("gmail"):
+        if not (item.get("gmail") or item.get("reply")):
             continue
         path = root() / f"{item['id']}.json"
         try:
-            outcome = gmail_outcome(item)
+            if item.get("gmail"):
+                outcome = gmail_outcome(item)
+            else:
+                outcome = "replied" if replies(item["reply"], item["created"]) else None
         except RuntimeError as error:
             failed += 1
             outcome, item["check_error"] = None, str(error)[:120]
@@ -162,7 +206,7 @@ def save(item):
     os.replace(name, root() / f"{item['id']}.json")
 
 
-def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAULT_TTL_HOURS, gmail=None):
+def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAULT_TTL_HOURS, gmail=None, reply=None):
     now = time.time()
     place = locate(block) if block else {}
     item = {"id": uuid.uuid4().hex[:8], "todo": todo, "why": why, "url": url,
@@ -171,6 +215,8 @@ def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAUL
             "created": now, "expires": now + ttl_hours * 3600}
     if gmail:
         item["gmail"] = gmail
+    if reply:
+        item["reply"] = reply
     save(item)
     return item["id"]
 
@@ -183,6 +229,18 @@ def gmail_draft(config, draft):
         raise SystemExit(f"cannot read draft {draft}: {error.get('code')} {error.get('message')}")
     thread = found["message"]["threadId"]
     return {"config": config, "draft": draft, "thread": thread, "alone": thread == found["message"]["id"]}
+
+
+def reply_wait(inbox, sender, subject):
+    """Refuse to list a reply that cannot be watched."""
+    if not (inbox and sender):
+        raise SystemExit("--reply-from and --reply-inbox go together")
+    wait = {"inbox": inbox, "from": sender, "subject": subject}
+    try:
+        replies(wait, time.time())
+    except RuntimeError as error:
+        raise SystemExit(f"cannot watch {inbox}: {error}")
+    return wait
 
 
 def done(identifier):
@@ -293,6 +351,9 @@ def main():
     a.add_argument("--ttl-hours", type=float, default=DEFAULT_TTL_HOURS)
     a.add_argument("--gmail-draft", default="", help="draft id; the item is done once it is sent or deleted")
     a.add_argument("--gws-config", default="~/.config/gws", help="gws config dir of the draft's account")
+    a.add_argument("--reply-from", default="", help="sender; the item is done once their mail arrives")
+    a.add_argument("--reply-inbox", default="", help="AgentMail inbox the reply lands in")
+    a.add_argument("--reply-subject", default="", help="only a mail whose subject contains this")
     sub.add_parser("check", help="drop items whose check says they are done")
     sub.add_parser("done", help="remove an item").add_argument("id")
     sub.add_parser("list", help="print the open items")
@@ -304,7 +365,10 @@ def main():
     args = p.parse_args()
     if args.verb == "add":
         mail = gmail_draft(args.gws_config, args.gmail_draft) if args.gmail_draft else None
-        print(add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours, mail))
+        wait = None
+        if args.reply_from or args.reply_inbox or args.reply_subject:
+            wait = reply_wait(args.reply_inbox, args.reply_from, args.reply_subject)
+        print(add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours, mail, wait))
     elif args.verb == "check":
         failed = check()
         if failed:
