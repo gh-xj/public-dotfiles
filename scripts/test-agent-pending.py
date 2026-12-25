@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 
 script = Path(__file__).resolve().parent / "agent-pending.py"
 with tempfile.TemporaryDirectory() as tmp:
@@ -76,3 +78,38 @@ with tempfile.TemporaryDirectory() as tmp:
     run("add", "manual-gone", "--block", "block:gone")
     listed = run("list").stdout
     assert "handoff-alive" in listed and "manual-gone" in listed and "handoff-gone" not in listed, listed
+
+    # Reply waits: a local server stands in for AgentMail.
+    seen, answer = [], {"status": 200, "messages": []}
+
+    class Mail(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers["Authorization"]))
+            self.send_response(answer["status"])
+            self.end_headers()
+            self.wfile.write(json.dumps({"messages": answer["messages"]}).encode())
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Mail)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env["AGENTMAIL_API_URL"] = f"http://127.0.0.1:{server.server_port}/v0"
+    wait = ("add", "click allow", "--block", "", "--reply-from", "bot@example.test", "--reply-inbox", "me@example.test")
+    security = home / "bin/security"
+    security.write_text("#!/bin/sh\nexit 44\n")
+    security.chmod(0o755)
+    assert run(*wait).returncode, "without a key the wait is not listed"
+    env["AGENTMAIL_API_KEY"] = "test-key"
+    assert run("add", "half", "--reply-from", "bot@example.test").returncode
+    identifier = run(*wait).stdout.strip()
+    assert run("check").returncode == 0 and identifier in run("list").stdout, "no reply yet"
+    path, authorization = seen[-1]
+    assert path.startswith("/v0/inboxes/me%40example.test/messages?") and "from=bot%40example.test" in path, path
+    assert "after=" in path and authorization == "Bearer test-key"
+    answer["status"] = 401
+    failed = run("check")
+    assert failed.returncode and "AgentMail 401" in run("list").stdout and "test-key" not in failed.stderr
+    answer.update(status=200, messages=[{"from": "bot@example.test"}])
+    assert run("check").returncode == 0 and history()[-1] == "replied"
+    server.shutdown()
