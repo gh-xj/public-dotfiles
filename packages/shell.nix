@@ -10,7 +10,7 @@ let plugins = import ./zsh-plugins.nix pkgs; in [
   pkgs.fzf
   pkgs.git
   pkgs."git-lfs"
-  pkgs."git-remote-gcrypt"
+  (pkgs.callPackage ./git-remote-gcrypt.nix { })
   pkgs.gnupg
   pkgs.glow
   pkgs.hyperfine

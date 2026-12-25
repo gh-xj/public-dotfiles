@@ -68,7 +68,9 @@ Self-updating apps often finish installing after a full quit. Read
 installed version differs from the Brewfile receipt. Use the app's updater
 first, with a targeted Homebrew upgrade available for repair.
 `brew outdated` and `brew upgrade` skip casks marked `auto_updates true`
-unless `--greedy` is passed, so the receipt lags and the app's updater owns
+because `~/.config/homebrew/brew.env` says so (Homebrew 7 upgrades them by
+default). `--greedy`, or naming the cask, still upgrades them, and so does
+`brew bundle` without `--no-upgrade`. So the receipt lags and the app's updater owns
 them. Sparkle and Squirrel stage an update and install it on a real quit
 (Cmd-Q, not closing the window); menu-bar and always-open apps keep the old
 build until then. macOS updates follow a root-owned policy that agents never

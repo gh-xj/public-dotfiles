@@ -12,7 +12,7 @@ let
     workLimit = "timeout 3600";
   in pkgs.writeShellApplication {
     name = "encrypted-mirror-${name}";
-    runtimeInputs = [ pkgs.git pkgs."git-remote-gcrypt" pkgs.gnupg pkgs.gawk pkgs.coreutils ];
+    runtimeInputs = [ pkgs.git (pkgs.callPackage ../../packages/git-remote-gcrypt.nix { }) pkgs.gnupg pkgs.gawk pkgs.coreutils ];
     text = ''
       repo=${lib.escapeShellArg m.repository}
       remote_name=${lib.escapeShellArg remoteName}
