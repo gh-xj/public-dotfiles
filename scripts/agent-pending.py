@@ -5,7 +5,8 @@ Items are small JSON files; adding one is silent. An item leaves the list when i
 when its done file appears (or the pane that would write it is gone), or when it expires (an item with a url never expires). Every removal is appended
 to history.jsonl, so an expired item can still be found. `check`, run by a launchd job, also drops a
 Gmail draft item once the draft has been sent or deleted (read through gws), and an item waiting for a
-reply once that mail reaches an AgentMail inbox. Both only read mail.
+reply once that mail reaches an AgentMail inbox, and an item tied to a work item once that is done or
+cancelled. These checks only read.
 
 The AgentMail key comes from AGENTMAIL_API_KEY or the login Keychain service
 `agent-pending-agentmail`; scope it to that one inbox with only message_read.
@@ -29,6 +30,7 @@ import urllib.request
 import uuid
 
 DEFAULT_TTL_HOURS = 14 * 24
+FINISHED = ("done", "cancelled")
 
 
 def root():
@@ -176,15 +178,31 @@ def replies(wait, since):
         raise RuntimeError(f"AgentMail {type(error).__name__}") from None
 
 
+def work_item(identifier, store):
+    """(status, store path) of a `work` item. Raises if unknown."""
+    command = ["work", "show", identifier, "--json", *(["--store", store] if store else [])]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        if done.returncode:
+            raise RuntimeError(f"work show {identifier}: {' '.join(done.stderr.split())[:100]}")
+        answer = json.loads(done.stdout)
+        return answer["item"]["status"], answer["store"]
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as error:
+        raise RuntimeError(f"work {type(error).__name__}") from None
+
+
 def check():
     failed = 0
     for item in items():
-        if not (item.get("gmail") or item.get("reply")):
+        if not (item.get("gmail") or item.get("reply") or item.get("work")):
             continue
         path = root() / f"{item['id']}.json"
         try:
             if item.get("gmail"):
                 outcome = gmail_outcome(item)
+            elif item.get("work"):
+                status = work_item(item["work"]["id"], item["work"]["store"])[0]
+                outcome = f"work {status}" if status in FINISHED else None
             else:
                 outcome = "replied" if replies(item["reply"], item["created"]) else None
         except RuntimeError as error:
@@ -206,7 +224,7 @@ def save(item):
     os.replace(name, root() / f"{item['id']}.json")
 
 
-def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAULT_TTL_HOURS, gmail=None, reply=None):
+def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAULT_TTL_HOURS, gmail=None, reply=None, work=None):
     now = time.time()
     place = locate(block) if block else {}
     item = {"id": uuid.uuid4().hex[:8], "todo": todo, "why": why, "url": url,
@@ -217,6 +235,8 @@ def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAUL
         item["gmail"] = gmail
     if reply:
         item["reply"] = reply
+    if work:
+        item["work"] = work
     save(item)
     return item["id"]
 
@@ -241,6 +261,17 @@ def reply_wait(inbox, sender, subject):
     except RuntimeError as error:
         raise SystemExit(f"cannot watch {inbox}: {error}")
     return wait
+
+
+def work_wait(identifier, store):
+    """Refuse to list a work item that cannot be watched or is already over."""
+    try:
+        status, resolved = work_item(identifier, str(Path(store).expanduser()) if store else "")
+    except RuntimeError as error:
+        raise SystemExit(f"cannot watch {identifier}: {error}")
+    if status in FINISHED:
+        raise SystemExit(f"{identifier} is already {status}")
+    return {"id": identifier, "store": str(Path(resolved).resolve())}
 
 
 def done(identifier):
@@ -355,6 +386,8 @@ def main():
     a.add_argument("--reply-from", default="", help="sender; the item is done once their mail arrives")
     a.add_argument("--reply-inbox", default="", help="AgentMail inbox the reply lands in")
     a.add_argument("--reply-subject", default="", help="only a mail whose subject contains this")
+    a.add_argument("--work", default="", help="work item id; the item is done once that is done or cancelled")
+    a.add_argument("--store", default="", help="work store of --work; default: the one `work` finds from here")
     sub.add_parser("check", help="drop items whose check says they are done")
     sub.add_parser("done", help="remove an item").add_argument("id")
     sub.add_parser("list", help="print the open items")
@@ -369,7 +402,9 @@ def main():
         wait = None
         if args.reply_from or args.reply_inbox or args.reply_subject:
             wait = reply_wait(args.reply_inbox, args.reply_from, args.reply_subject)
-        print(add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours, mail, wait))
+        work = work_wait(args.work, args.store) if args.work else None
+        print(add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours,
+                  mail, wait, work))
     elif args.verb == "check":
         failed = check()
         if failed:

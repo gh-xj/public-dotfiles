@@ -18,7 +18,7 @@ Use AskUserQuestion for owner decisions: at most four questions, recommended opt
 
 When a step is human-only (sudo, Touch ID, passwords, consent), do not ask xj to retype it. Run `agent-handoff --wait --why "<reason>" --context "<what led here>" --impact "<change and rollback>" -- <command>` in the background (Bash `run_in_background`). It opens a floating Rex layer over your window (`--split` for a split pane), prints that context above an editable pre-filled prompt, and xj only presses Enter. When it exits you are re-invoked with `{state, exit}`; `cancelled` means nothing ran; after `abandoned` or `timeout` the command may have run in part or in full. Verify the effect yourself. Never type into the pane. Never run `sudo` from an agent shell or the `!` prefix (no TTY, fails silently); if the handoff is unavailable, ask the user to run it in a terminal with output redirected to a file, then read that file.
 
-A wait that needs xj outside this terminal (a click on a web page, mail to send) goes on the pending list: `agent-pending add "<what to do>" --why "<what is stuck>" --url <where>`, and `agent-pending done <id>` when you see it happened. `agent-pending add --help` lists the checks that clear an item without you (Gmail draft sent, reply mail arrived).
+A wait that needs xj outside this terminal (a click on a web page, mail to send) goes on the pending list: `agent-pending add "<what to do>" --why "<what is stuck>" --url <where>`, and `agent-pending done <id>` when you see it happened. `agent-pending add --help` lists the checks that clear an item without you (Gmail draft sent, reply mail arrived, `.work` item finished).
 
 ## Epistemic Discipline
 

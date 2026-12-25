@@ -117,3 +117,25 @@ with tempfile.TemporaryDirectory() as tmp:
     answer.update(status=200, messages=[{"from": "bot@example.test"}])
     assert run("check").returncode == 0 and history()[-1] == "replied"
     server.shutdown()
+
+    # Work items: a fake `work` answers from a status file the test rewrites.
+    work = home / "bin/work"
+    work.write_text(f"#!{sys.executable}\n"
+                    "import json, pathlib, sys\n"
+                    f"status = pathlib.Path({str(home / 'work-status')!r}).read_text()\n"
+                    "if not status: sys.exit('no such item')\n"
+                    f"print(json.dumps({{'item': {{'status': status}}, 'store': {str(home / '.work')!r}}}))\n")
+    work.chmod(0o755)
+    state = lambda status: (home / "work-status").write_text(status)
+    step = ("add", "change the password", "--block", "", "--work", "W-0001")
+    state("done")
+    assert run(*step).returncode, "a finished work item is not listed"
+    state("")
+    assert run(*step).returncode, "an unreadable work item is not listed"
+    state("waiting")
+    identifier = run(*step).stdout.strip()
+    assert run("check").returncode == 0 and identifier in run("list").stdout, "still open"
+    state("")
+    assert run("check").returncode and identifier in run("list").stdout, "an unreadable store keeps the item"
+    state("cancelled")
+    assert run("check").returncode == 0 and history()[-1] == "work cancelled"
