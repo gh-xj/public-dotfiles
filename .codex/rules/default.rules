@@ -54,3 +54,14 @@ prefix_rule(
     decision="forbidden",
     justification="Scope recursive file searches to a repository or a named directory.",
 )
+
+prefix_rule(
+    pattern=["gws", "gmail", ["+send", "+reply", "+reply-all", "+forward"]],
+    decision="prompt",
+    justification="Sending email needs the owner's confirmation.",
+)
+prefix_rule(
+    pattern=["gws", "gmail", "users", ["messages", "drafts"], "send"],
+    decision="prompt",
+    justification="Sending email needs the owner's confirmation.",
+)

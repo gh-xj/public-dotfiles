@@ -16,6 +16,20 @@
       "Bash(gws calendar events get *)",
       "Bash(gws calendar freebusy query *)"
     ],
+    "ask": [
+      "Bash(gws gmail users messages send *)",
+      "Bash(gws gmail users drafts send *)",
+      "Bash(gws gmail +send *)",
+      "Bash(gws gmail +reply *)",
+      "Bash(gws gmail +reply-all *)",
+      "Bash(gws gmail +forward *)",
+      "mcp__claude_ai_Gmail__send_message",
+      "mcp__claude_ai_Gmail__reply",
+      "mcp__claude_ai_Gmail__forward",
+      "mcp__claude_ai_Gmail_2c7d8039__send_message",
+      "mcp__claude_ai_Gmail_2c7d8039__reply",
+      "mcp__claude_ai_Gmail_2c7d8039__forward"
+    ],
     "deny": [
       "Bash(rg --pre*)",
       "Bash(rg * --pre*)",
@@ -45,10 +59,6 @@
           {
             "type": "command",
             "command": "\"$HOME/.local/bin/agent-guard\" prompt"
-          },
-          {
-            "type": "command",
-            "command": "\"$HOME/.local/bin/agent-sendmessage-guard\" drain"
           }
         ]
       }
@@ -90,15 +100,6 @@
             "command": "\"$HOME/.local/bin/agent-guard\" pre-tool"
           }
         ]
-      },
-      {
-        "matcher": "SendMessage",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/.local/bin/agent-sendmessage-guard\" pre-tool"
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -130,21 +131,12 @@
       }
     }
   },
-  "theme": "light",
-  "editorMode": "vim",
   "attribution": {
     "commit": "",
     "pr": ""
   },
   "skipDangerousModePermissionPrompt": true,
-  "tui": "fullscreen",
-  "modelSettings": {
-    "claude-opus-5-6": {
-      "effortLevel": "xhigh"
-    }
-  },
-  "model": "sonnet",
-  "effortLevel": "xhigh",
-  "alwaysThinkingEnabled": true,
-  "autoDreamEnabled": true
+  "autoDreamEnabled": true,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false
 }

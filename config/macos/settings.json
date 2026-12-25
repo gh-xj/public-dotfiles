@@ -48,7 +48,6 @@
       "TrackpadTwoFingerFromRightEdgeSwipeGesture": 3
     },
     "com.apple.HIToolbox": {
-      "AppleCurrentKeyboardLayoutInputSourceID": "com.apple.keylayout.US",
       "AppleEnabledInputSources": [
         {
           "InputSourceKind": "Keyboard Layout",
@@ -62,18 +61,6 @@
         {
           "Bundle ID": "com.apple.inputmethod.SCIM",
           "InputSourceKind": "Keyboard Input Method"
-        },
-        {
-          "Bundle ID": "com.apple.inputmethod.SCIM",
-          "Input Mode": "com.apple.inputmethod.SCIM.Shuangpin",
-          "InputSourceKind": "Input Mode"
-        }
-      ],
-      "AppleInputSourceHistory": [
-        {
-          "InputSourceKind": "Keyboard Layout",
-          "KeyboardLayout ID": 0,
-          "KeyboardLayout Name": "U.S."
         },
         {
           "Bundle ID": "com.apple.inputmethod.SCIM",

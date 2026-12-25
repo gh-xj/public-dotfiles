@@ -386,7 +386,7 @@ def proxy(real, args):
 
     shape, output, results = Shape(), OutputState(), queue.Queue()
     verify = {"wanted": True, "running": False, "again": False}
-    flags = {"winch": False, "stop": False}
+    flags = {"stop": False}
     last_output = 0.0
 
     def want_verify():
@@ -403,22 +403,23 @@ def proxy(real, args):
             pass
         flags["stop"] = True
 
-    signal.signal(signal.SIGWINCH, lambda *_: flags.update(winch=True))
+    def on_winch(*_):  # resize here: select() resumes after a handler instead of returning
+        set_winsize(master, *terminal_size())
+        try:
+            os.kill(pid, signal.SIGWINCH)
+        except OSError:
+            pass
+        want_verify()
+
+    signal.signal(signal.SIGWINCH, on_winch)
     signal.signal(signal.SIGTERM, on_term)
     signal.signal(signal.SIGHUP, on_term)
     stdin_open, status = True, 0
     try:
         while not flags["stop"]:
-            if flags["winch"]:
-                flags["winch"] = False
-                set_winsize(master, *terminal_size())
-                try:
-                    os.kill(pid, signal.SIGWINCH)
-                except OSError:
-                    pass
-                want_verify()
+            busy = verify["wanted"] or verify["running"] or shape.pending
             try:
-                ready, _, _ = select.select([master] + ([0] if stdin_open else []), [], [], 0.01)
+                ready, _, _ = select.select([master] + ([0] if stdin_open else []), [], [], 0.01 if busy else 0.25)
             except (InterruptedError, OSError):
                 ready = []
             if 0 in ready:

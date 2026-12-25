@@ -28,19 +28,16 @@ desktop cask and standalone CLI are separate surfaces.
 
 Live paths owned by Home Manager:
 
-- `~/AGENTS.md`
 - `~/.claude/CLAUDE.md`
 - `~/.claude/statusline-command.sh`
 - `~/.codex/AGENTS.md`
 - `~/.codex/rules/default.rules`
 - `~/.local/bin/agent-*` hook helpers
 
-`~/AGENTS.md`, `~/.claude/CLAUDE.md`, and `~/.codex/AGENTS.md` are all
-generated from the same public policy source, `config/agents/policy.md` (plus a
-downstream overlay's `agents.policy.extraText`), which
-stays outside `.claude/` so Claude does not load it twice in this repo. The home
-root file exists so Codex sees the same baseline when it walks ancestor
-directories outside a repo.
+`~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` are generated from the same public
+policy source, `config/agents/policy.md` (plus a downstream overlay's
+`agents.policy.extraText`), which stays outside `.claude/` so Claude does not
+load it twice in this repo.
 
 Template path owned by the public repo:
 
@@ -128,21 +125,6 @@ session, day, project (`cwd`) and tool. It reads only `session_meta`,
 deltas, never of cumulative totals, so repeated updates are not double-counted.
 Malformed lines and missing fields are skipped. Session ids and `cwd` paths are
 printed, so review `--format json` before sharing it.
-
-## SendMessage guard
-
-Claude-only and opt-in. `scripts/agent-sendmessage-guard.py` is installed as
-`agent-sendmessage-guard` and wired in `config/claude/settings.json`: a
-`PreToolUse` hook (matcher `SendMessage`) refuses with exit 2 a repeat of the
-last message to the same recipient within 6 hours (whitespace and clock times
-normalized) and pure acknowledgements. Messages mentioning failure, approval,
-urgency or the owner always pass. A message starting `FYI:` is queued in
-`$XDG_STATE_HOME/agent-sendmessage/` and delivered as `additionalContext` by the
-`UserPromptSubmit` `drain` hook on the receiver's next prompt (12000 characters
-per turn, then rotated to `.read.jsonl`), only when that receiver has run
-`drain`. Optional `$XDG_CONFIG_HOME/agent-sendmessage/config.json` sets
-`ttl_hours`, `ack_patterns`, `exempt_patterns` and a `receivers` alias map.
-Errors and malformed input fail open; `AGENT_SENDMESSAGE_DEDUP=off` disables it.
 
 ## What stays private
 

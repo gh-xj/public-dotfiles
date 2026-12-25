@@ -15,7 +15,6 @@ in
 {
   config = lib.mkIf cfg.enable {
     home.file = {
-      "AGENTS.md" = policyFile;
       ".claude/CLAUDE.md" = policyFile;
       ".codex/AGENTS.md" = policyFile;
       ".codex/rules" = rulesTree;

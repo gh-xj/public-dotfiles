@@ -15,6 +15,16 @@ tasks:
     desc: Run the pure repository and Home Manager generation gate
     cmds:
       - ./scripts/check.sh
+      - task: test-lane
+
+  test-lane:
+    desc: Test the lane CLI; skipped while its inputs are unchanged (force with `task -f test-lane`)
+    sources:
+      - scripts/lane.py
+      - scripts/test-lane.py
+      - /Applications/Rex.app/Contents/Info.plist
+    cmds:
+      - python3 scripts/test-lane.py
 
   plan:
     desc: Build and preview standalone Home Manager changes without activation
