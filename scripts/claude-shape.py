@@ -388,13 +388,24 @@ def proxy(real, args):
     verify = {"wanted": True, "running": False, "again": False}
     flags = {"stop": False}
     last_output = 0.0
+    # Signals and the verify thread write here, so select() can block while idle.
+    wake_r, wake_w = os.pipe()
+    os.set_blocking(wake_r, False)
+    os.set_blocking(wake_w, False)
 
     def want_verify():
         verify["again" if verify["running"] else "wanted"] = True
 
     def start_verify():
         verify["wanted"], verify["running"], verify["again"] = False, True, False
-        threading.Thread(target=lambda: results.put(query_mode(rex, block)), daemon=True).start()
+        threading.Thread(target=run_verify, daemon=True).start()
+
+    def run_verify():
+        results.put(query_mode(rex, block))
+        try:
+            os.write(wake_w, b"\0")
+        except OSError:  # full pipe already wakes the loop; closed pipe means it has ended
+            pass
 
     def on_term(sig, *_):
         try:
@@ -403,7 +414,7 @@ def proxy(real, args):
             pass
         flags["stop"] = True
 
-    def on_winch(*_):  # resize here: select() resumes after a handler instead of returning
+    def on_winch(*_):
         set_winsize(master, *terminal_size())
         try:
             os.kill(pid, signal.SIGWINCH)
@@ -411,17 +422,25 @@ def proxy(real, args):
             pass
         want_verify()
 
+    previous_wakeup = signal.set_wakeup_fd(wake_w, warn_on_full_buffer=False)
     signal.signal(signal.SIGWINCH, on_winch)
     signal.signal(signal.SIGTERM, on_term)
     signal.signal(signal.SIGHUP, on_term)
     stdin_open, status = True, 0
     try:
         while not flags["stop"]:
-            busy = verify["wanted"] or verify["running"] or shape.pending
+            timeout = None  # a pending shape waits for more output, which wakes select()
+            if verify["wanted"] and not verify["running"]:
+                timeout = max(0.0, SETTLE - (time.monotonic() - last_output))
             try:
-                ready, _, _ = select.select([master] + ([0] if stdin_open else []), [], [], 0.01 if busy else 0.25)
+                ready, _, _ = select.select([master, wake_r] + ([0] if stdin_open else []), [], [], timeout)
             except (InterruptedError, OSError):
                 ready = []
+            if wake_r in ready:
+                try:
+                    os.read(wake_r, 4096)
+                except BlockingIOError:
+                    pass
             if 0 in ready:
                 try:
                     data = os.read(0, 65536)
@@ -488,10 +507,12 @@ def proxy(real, args):
             except termios.error:
                 pass
         status = reap(pid)
-        try:
-            os.close(master)
-        except OSError:
-            pass
+        signal.set_wakeup_fd(previous_wakeup)
+        for fd in (master, wake_r, wake_w):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
     return status
 
 

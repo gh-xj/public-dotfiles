@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """claude-shape: wrap decision, input scanning, escape tracking, binary resolution and mode parsing."""
 import importlib.util
+import json
 import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -189,6 +193,62 @@ class ParseMode(unittest.TestCase):
             self.assertIsNone(shape.query_mode("rex", "b1"))
         with mock.patch.object(shape.subprocess, "run", side_effect=OSError):
             self.assertIsNone(shape.query_mode("rex", "b1"))
+
+
+# Runs proxy() in its own process, on pipes, with a slow stub for `rex capture`; reports every select() timeout.
+DRIVER = """
+import importlib.util, json, sys, time
+spec = importlib.util.spec_from_file_location("claude_shape", sys.argv[1])
+shape = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(shape)
+timeouts, real_select = [], shape.select.select
+def counting_select(r, w, x, timeout=None):
+    timeouts.append(timeout)
+    return real_select(r, w, x, timeout)
+shape.select.select = counting_select
+shape.query_mode = lambda rex, block: time.sleep(0.2) or "normal"
+status = shape.proxy(sys.argv[2], [])
+sys.stderr.write(json.dumps(timeouts))
+sys.exit(status)
+"""
+
+
+class ProxyLoop(unittest.TestCase):
+    def start(self, script):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        child = Path(tmp.name, "child")
+        child.write_text("#!/bin/sh\n" + script)
+        child.chmod(0o755)
+        proc = subprocess.Popen([sys.executable, "-c", DRIVER, shape.__file__, str(child)],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(proc.__exit__, None, None, None)  # runs after kill: closes the pipes, reaps
+        self.addCleanup(proc.kill)
+        return proc
+
+    def test_idle_session_blocks_in_select(self):
+        proc = self.start("sleep 1.5\necho tail\nexit 7\n")
+        proc.wait(timeout=10)  # stdin stays open: an idle terminal, not EOF
+        out, err = proc.communicate()
+        self.assertEqual(proc.returncode, 7, err)
+        self.assertIn(b"tail", out)
+        self.assertIn(shape.BLOCK, out)  # the boot verify result was picked up
+        timeouts = json.loads(err)
+        self.assertLess(len(timeouts), 15, timeouts)
+        self.assertEqual([t for t in timeouts if t is not None and t > shape.SETTLE], [])
+
+    def test_signals_wake_a_blocked_loop(self):
+        proc = self.start("trap 'echo winch' WINCH\necho ready\nwhile :; do sleep 0.1; done\n")
+        seen = b""
+        while b"ready" not in seen:
+            seen += os.read(proc.stdout.fileno(), 1024) or self.fail("child exited early")
+        time.sleep(0.5)  # past the boot verify, so select() has no timeout
+        proc.send_signal(signal.SIGWINCH)
+        while b"winch" not in seen:
+            seen += os.read(proc.stdout.fileno(), 1024) or self.fail("child exited early")
+        time.sleep(0.5)
+        proc.send_signal(signal.SIGTERM)
+        self.assertEqual(proc.wait(timeout=5), 128 + signal.SIGTERM)
 
 
 class ShapeState(unittest.TestCase):
