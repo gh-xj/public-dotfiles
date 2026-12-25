@@ -29,6 +29,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run("count").stdout.strip() == "0"
     assert history() == ["marked done", "expired", "done"], history()
 
+    linked = run("add", "on a site", "--url", "https://example.com", "--ttl-hours", "0").stdout.strip()
+    assert "on a site" in run("list").stdout and "不过期" in run("list").stdout, "a linked item never expires"
+    assert run("done", linked).returncode == 0
+
     # Without a reachable Rex server an item tied to a block stays: only "not found" removes it.
     run("add", "handoff", "--block", "block:nope")
     assert "handoff" in run("list").stdout

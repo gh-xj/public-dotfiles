@@ -2,7 +2,7 @@
 """Things waiting for a human, listed in one floating Rex layer.
 
 Items are small JSON files; adding one is silent. An item leaves the list when it is marked done,
-when its done file appears (or the pane that would write it is gone), or when it expires. Every removal is appended
+when its done file appears (or the pane that would write it is gone), or when it expires (an item with a url never expires). Every removal is appended
 to history.jsonl, so an expired item can still be found. `check`, run by a launchd job, also drops a
 Gmail draft item once the draft has been sent or deleted (read through gws), and an item waiting for a
 reply once that mail reaches an AgentMail inbox. Both only read mail.
@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-DEFAULT_TTL_HOURS = 72
+DEFAULT_TTL_HOURS = 14 * 24
 
 
 def root():
@@ -100,7 +100,7 @@ def items():
             continue
         if item.get("done_file") and Path(item["done_file"]).exists():
             remove(path, item, "done")
-        elif time.time() >= item["expires"]:
+        elif not item.get("url") and time.time() >= item["expires"]:
             remove(path, item, "expired")
         # Only a handoff (it has a done file) dies with its pane; other items still wait for the human.
         elif item.get("done_file") and item.get("block") and block_gone(item["block"]):
@@ -261,7 +261,7 @@ def render(listed):
         return "没有等你处理的事。"
     lines = [f"等你处理 {len(listed)} 项", ""]
     for number, item in enumerate(listed, 1):
-        hours = max(0, item["expires"] - time.time()) / 3600
+        left = "不过期" if item.get("url") else f"剩余: {max(0, item['expires'] - time.time()) / 3600:.0f} 小时"
         lines.append(f"[{number}] {clean(item['todo'])}")
         if item["where"]:
             lines.append(f"    卡在: {clean(item['where'])}")
@@ -271,7 +271,7 @@ def render(listed):
             lines.append(f"    链接: {clean(item['url'])}")
         if item.get("check_error"):
             lines.append(f"    自动检查失败: {clean(item['check_error'])}")
-        lines.append(f"    剩余: {hours:.0f} 小时  id={item['id']}")
+        lines.append(f"    {left}  id={item['id']}")
         lines.append("")
     return "\n".join(lines)
 
@@ -348,7 +348,8 @@ def main():
     a.add_argument("--where", default="", help="position text; default: where --block is")
     a.add_argument("--block", default=os.getenv("REX_BLOCK", ""), help="pane to jump to (default: this one)")
     a.add_argument("--done-file", default="", help="the item is done once this file exists")
-    a.add_argument("--ttl-hours", type=float, default=DEFAULT_TTL_HOURS)
+    a.add_argument("--ttl-hours", type=float, default=DEFAULT_TTL_HOURS,
+                   help="hours until the item is dropped (default 2 weeks; ignored with --url)")
     a.add_argument("--gmail-draft", default="", help="draft id; the item is done once it is sent or deleted")
     a.add_argument("--gws-config", default="~/.config/gws", help="gws config dir of the draft's account")
     a.add_argument("--reply-from", default="", help="sender; the item is done once their mail arrives")
