@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,31 @@ for config, provider in ((claude, "claude"), (codex, "codex")):
     commands = {h["command"] for entries in config["hooks"].values() for e in entries for h in e["hooks"]}
     hook = '"$HOME/.local/bin/agent-session" %s %s'  # absolute: a pane with a bare PATH must still run it
     assert {hook % (provider, "start"), hook % (provider, "end")} <= commands
+
+# The status line starts the title helper (Python) only for a new name, or after someone else set the title.
+with tempfile.TemporaryDirectory() as d:
+    d = Path(d)
+    (d / "bin").mkdir()
+    helper = d / "bin/agent-pane-title"
+    helper.write_text('#!/bin/sh\necho "$2" >> "%s"\n' % (d / "calls"))
+    helper.chmod(0o755)
+    quiet = dict(os.environ, PATH="%s:%s" % (d / "bin", os.environ["PATH"]), HOME=str(d), XDG_RUNTIME_DIR=str(d),
+                 REX_SERVER="unix:///nowhere", REX_BLOCK="block:test")
+    (d / "agent-pane-title").mkdir()
+
+    def refresh(name):
+        subprocess.run(["bash", str(repo / ".claude/statusline-command.sh")], env=quiet, check=True,
+                       input=json.dumps({"session_name": name, "cwd": str(d)}), text=True, capture_output=True)
+        return (d / "calls").read_text().split()
+
+    assert refresh("one") == ["one"]
+    assert refresh("one") == ["one"], "a settled name does not start the helper"
+    assert refresh("two") == ["one", "two"]
+    cache = d / "agent-pane-title" / hashlib.sha256(b"unix:///nowhereblock:test").hexdigest()
+    cache.write_text("{}")  # what the real helper writes when a hook sets or clears the title
+    later = time.time() + 5
+    os.utime(cache, (later, later))
+    assert refresh("two") == ["one", "two", "two"], "a title changed elsewhere is restored"
 
 if not shutil.which("rex"):
     print("skip: rex is not installed")
