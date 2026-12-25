@@ -44,6 +44,7 @@ Empty results, zeros, green checks and success responses are not evidence on the
 - Change GUI app settings with defaults or the Accessibility API; never synthesized keystrokes or coordinate clicks, never direct writes to an app's database.
 - zsh: never assign `path`, `status`, `pipestatus`, `prompt` or `argv` (lowercase `path` replaces `PATH`); write `${name}:ref`, not `$name:ref`; arrays are 1-indexed.
 - Shared git trees: in a repo with other sessions' changes, commit only your own: `git commit --only -- <paths>` for whole files, a temporary `GIT_INDEX_FILE` for hunks; never `rebase --autostash` over staged work. Fixtures and hook subprocesses unset `$(git rev-parse --local-env-vars)` before running git.
+- Blocked by environment, tools or permissions: before saying something cannot be done, look for an existing route in this machine's or repo's agent docs. If you still cannot get through, or hit the same problem a second time, record it in the work store your instructions name, else the current repo's `.work`: check `work ls -a -w 'labels~infra:'` for a duplicate, then `work new "<symptom and command tried>" labels+=infra:<service>`. With no store, put it in your final answer. Skip one-off slips; never record credential values. Prove a fix by reading the state back, then write the route into those docs. What only a human may approve, report; never work around it.
 
 ## Resource Safety
 
