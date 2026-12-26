@@ -27,7 +27,6 @@ MISE_COMMANDS = {
     "npm:@playwright/cli": {"playwright-cli"},
     "npm:ccusage": {"ccusage"},
     "npm:markdownlint-cli2": {"markdownlint-cli2"},
-    "npm:pnpm": {"pnpm", "pnpx"},
 }
 
 

@@ -92,10 +92,6 @@ backend = "npm:markdownlint-cli2"
 version = "0.18.0"
 backend = "npm:mcporter"
 
-[[tools."npm:pnpm"]]
-version = "10.14.0"
-backend = "npm:pnpm"
-
 [[tools."npm:prettier"]]
 version = "3.10.3"
 backend = "npm:prettier"

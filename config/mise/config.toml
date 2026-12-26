@@ -20,7 +20,6 @@ uv = "0.11.15"
 "npm:ccusage" = "20.1.3"
 "npm:markdownlint-cli2" = "0.24.2"
 "npm:mcporter" = "0.18.0"
-"npm:pnpm" = "10.14.0"
 # wx-cli: npm stalled at 0.3.0 after the original repo was DMCA-blocked; build the public 0.6.3 snapshot pinned by commit.
 "cargo:https://github.com/jackwener/wx-cli-again" = "rev:077a54cbfe679bda963cd038d8440422907fc797"
 "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "2.16.0"
