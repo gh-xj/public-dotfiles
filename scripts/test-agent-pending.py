@@ -139,3 +139,27 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run("check").returncode and identifier in run("list").stdout, "an unreadable store keeps the item"
     state("cancelled")
     assert run("check").returncode == 0 and history()[-1] == "work cancelled"
+
+    # Adding from a Rex pane pops one unfocused layer for that pane; a fake rex records what it is asked.
+    calls = home / "rex-calls"
+    rex.write_text(f"#!{sys.executable}\n"
+                   "import json, pathlib, sys\n"
+                   "a = sys.argv[1:]\n"
+                   "if a[:2] == ['block', 'inspect']: print(json.dumps({'session_id': 's', 'block': {'window_id': 'w'}}))\n"
+                   "elif a[:2] == ['api', 'call']:\n"
+                   f"    open({str(calls)!r}, 'a').write(a[-1] + '\\n')\n"
+                   "    print(json.dumps({'block_ids': ['block:layer'], 'layer_id': 'l'}))\n"
+                   "else: print('{}')\n")
+    layers = lambda: [json.loads(x) for x in calls.read_text().splitlines()] if calls.exists() else []
+    env["REX_BLOCK"] = "block:agent"
+    assert run("add", "quiet", "--no-float").returncode == 0 and not layers()
+    first = run("add", "first", "--url", "https://example.com")
+    assert first.returncode == 0 and len(first.stdout.split()) == 1, (first.stdout, first.stderr)
+    assert run("add", "second").returncode == 0 and len(layers()) == 1, "one layer per pane"
+    assert layers()[0]["focus"] is False and layers()[0]["layout"]["block"]["options"]["command"][-2:] == \
+        ["--raised-by", "block:agent"]
+    rex.write_text("#!/bin/sh\nexit 1\n")
+    env["REX_BLOCK"] = "block:other"
+    failed = run("add", "no rex")
+    assert failed.returncode == 0 and failed.stdout.strip() and "no layer" in failed.stderr, "listing never fails"
+

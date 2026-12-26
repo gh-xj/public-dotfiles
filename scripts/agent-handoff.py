@@ -134,7 +134,7 @@ def main():
     # Also list it, so it can be found again; the list drops it once the status file exists.
     listed = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "agent-pending.py"), "add",
                              "在 handoff pane 里确认并回车: " + args.label, "--why", args.why, "--block", block,
-                             "--done-file", str(status)], capture_output=True, text=True)
+                             "--done-file", str(status), "--no-float"], capture_output=True, text=True)
     if listed.returncode:
         print("agent-pending add failed: " + listed.stderr.strip()[-200:], file=sys.stderr)
     if not args.wait:

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Things waiting for a human, listed in one floating Rex layer.
 
-Items are small JSON files; adding one is silent. An item leaves the list when it is marked done,
+Items are small JSON files. Adding one from a Rex pane also pops an unfocused layer over that window with
+what the pane listed (--no-float to skip). An item leaves the list when it is marked done,
 when its done file appears (or the pane that would write it is gone), or when it expires (an item with a url never expires). Every removal is appended
 to history.jsonl, so an expired item can still be found. `check`, run by a launchd job, also drops a
 Gmail draft item once the draft has been sent or deleted (read through gws), and an item waiting for a
@@ -313,13 +314,13 @@ def read_key(timeout):
     return ""
 
 
-def ui(client):
+def ui(client, raised_by=""):
     saved = termios.tcgetattr(sys.stdin)
     tty.setcbreak(sys.stdin)
     shown, verb, had_items = None, "", False
     try:
         while True:
-            listed = items()
+            listed = [item for item in items() if not raised_by or item.get("raised_by") == raised_by]
             if had_items and not listed:
                 return  # everything got done: the layer closes with this program
             had_items = bool(listed)
@@ -354,18 +355,34 @@ def ui(client):
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, saved)
 
 
-def open_float(anchor, client):
+def open_float(anchor, client, extra=(), bounds=(0.12, 0.12, 0.76, 0.76), focus=True):
+    """The block ID of a new floating layer over anchor's window that runs `ui`."""
     place = locate(anchor)
     if not place:
         raise SystemExit("cannot find the block to float over: " + anchor)
-    command = [sys.executable, str(Path(__file__).resolve()), "ui", "--client", client]
-    request = {"session_id": place["session"], "window_id": place["window"], "focus": True,
-               "bounds": [0.12, 0.12, 0.76, 0.76],
+    command = [sys.executable, str(Path(__file__).resolve()), "ui", "--client", client, *extra]
+    request = {"session_id": place["session"], "window_id": place["window"], "focus": focus,
+               "bounds": list(bounds),
                "layout": {"block": {"flavor": "com.superlogical.terminal.shell", "label": "待办",
                                     "options": {"shell": "none", "command": command}}}}
     made = rex("api", "call", "-s", place["session"], "session.new_layer", json.dumps(request))
     if made.returncode:
         raise SystemExit("rex refused the floating layer: " + made.stderr.strip())
+    return json.loads(made.stdout)["block_ids"][0]
+
+
+def pop(identifier, anchor):
+    """Show the new item where its agent is, without taking the keyboard. One layer per pane: it re-reads."""
+    live = items()
+    item = next((x for x in live if x["id"] == identifier), None)
+    if not item:
+        return
+    item["raised_by"] = anchor
+    layer = next((x["float"] for x in live if x.get("raised_by") == anchor and x.get("float")
+                  and not block_gone(x["float"])), None)
+    save(item)  # before the layer starts, so its first read finds the item
+    item["float"] = layer or open_float(anchor, "", ("--raised-by", anchor), (0.5, 0.52, 0.48, 0.44), False)
+    save(item)
 
 
 def main():
@@ -388,6 +405,7 @@ def main():
     a.add_argument("--reply-subject", default="", help="only a mail whose subject contains this")
     a.add_argument("--work", default="", help="work item id; the item is done once that is done or cancelled")
     a.add_argument("--store", default="", help="work store of --work; default: the one `work` finds from here")
+    a.add_argument("--no-float", action="store_true", help="list it without popping a layer")
     sub.add_parser("check", help="drop items whose check says they are done")
     sub.add_parser("done", help="remove an item").add_argument("id")
     sub.add_parser("list", help="print the open items")
@@ -395,7 +413,9 @@ def main():
     f = sub.add_parser("float", help="open the list in a floating layer")
     f.add_argument("--block", default=os.getenv("REX_BLOCK", ""))
     f.add_argument("--client", default="")
-    sub.add_parser("ui").add_argument("--client", default="")
+    u = sub.add_parser("ui")
+    u.add_argument("--client", default="")
+    u.add_argument("--raised-by", default="")
     args = p.parse_args()
     if args.verb == "add":
         mail = gmail_draft(args.gws_config, args.gmail_draft) if args.gmail_draft else None
@@ -403,8 +423,15 @@ def main():
         if args.reply_from or args.reply_inbox or args.reply_subject:
             wait = reply_wait(args.reply_inbox, args.reply_from, args.reply_subject)
         work = work_wait(args.work, args.store) if args.work else None
-        print(add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours,
-                  mail, wait, work))
+        identifier = add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours,
+                         mail, wait, work)
+        print(identifier, flush=True)
+        anchor = os.getenv("REX_BLOCK", "")
+        if anchor and not args.no_float:
+            try:
+                pop(identifier, anchor)
+            except (SystemExit, OSError, ValueError, KeyError, IndexError) as error:
+                print(f"listed, but no layer: {error}", file=sys.stderr)  # the item is what matters
     elif args.verb == "check":
         failed = check()
         if failed:
@@ -419,7 +446,7 @@ def main():
     elif args.verb == "float":
         open_float(args.block, args.client)
     else:
-        ui(args.client)
+        ui(args.client, args.raised_by)
 
 
 if __name__ == "__main__":
