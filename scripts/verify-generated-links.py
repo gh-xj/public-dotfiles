@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="generated-shell-") as directory:
     fixture = Path(directory)
     (fixture / ".zshenv").write_text(resolve(generated / ".zshenv").read_text())
     profile_text = resolve(generated / ".zprofile").read_text()
-    (fixture / ".zprofile").write_text(profile_text.replace("/bin/launchctl setenv", "/usr/bin/true"))
+    (fixture / ".zprofile").write_text(profile_text.replace("/bin/launchctl", "launchctl").replace("launchctl", "/usr/bin/true"))
     (fixture / ".zshrc").write_text("source " + shlex.quote(str(resolve(generated / ".zshrc"))) + "\n")
     private = fixture / ".config/zsh/private.zshenv"
     private.parent.mkdir(parents=True)

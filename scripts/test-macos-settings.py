@@ -32,6 +32,9 @@ class SettingsTests(unittest.TestCase):
         running = patch.object(m, "app_running", return_value=False)
         running.start()
         self.addCleanup(running.stop)
+        real = patch.object(m.subprocess, "run", side_effect=AssertionError("real tool call"))
+        real.start()
+        self.addCleanup(real.stop)
 
     def run_command(self, *args, **kwargs):
         self.calls.append(args)
