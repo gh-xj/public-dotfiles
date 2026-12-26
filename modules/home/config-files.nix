@@ -53,6 +53,7 @@ in
       "bat" = mkRepoTree ".config/bat";
       "lazygit" = mkRepoTree ".config/lazygit";
       "nvim" = mkRepoTree ".config/nvim";
+      "pip/pip.conf" = mkRepoFile ".config/pip/pip.conf";
       "starship.toml" = mkRepoFile ".config/starship.toml";
       "uv/uv.toml" = mkRepoFile ".config/uv/uv.toml";
       "yazi" = mkRepoTree ".config/yazi";
