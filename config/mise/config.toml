@@ -1,5 +1,7 @@
 [settings]
 lockfile = true
+# Supply-chain hardening: "latest" and version ranges skip releases newer than a week; exact pins are not filtered.
+minimum_release_age = "7d"
 trusted_config_paths = ["~/.config/mise/config.toml"]
 
 [tools]
