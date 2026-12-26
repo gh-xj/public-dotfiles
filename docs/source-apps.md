@@ -10,6 +10,19 @@ scripts/source-app.py rollback voiceink   # put the previous app back
 scripts/source-app.py check               # newer releases (also in `task doctor`)
 ```
 
+## Switching from the vendor build
+
+1. Install Xcode (App Store), accept its license
+   (`sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`),
+   install the recipe's other `needs` (`brew install cmake`), and leave room for
+   tens of GB.
+2. Run `scripts/source-app.py upgrade <name>`. It stops with the command to run
+   if a build component is missing.
+3. Grant the app its macOS permissions again and check that it works.
+4. If Homebrew installed the vendor build, remove the cask from your Brewfile and
+   delete only Homebrew's record: `rm -rf "$(brew --prefix)/Caskroom/<name>"`.
+   Do not run `brew uninstall --cask`; it would delete the app you just built.
+
 Upgrades are manual: a build runs whatever upstream code and build plugins the
 release pulls in, and a bad release should not replace a working app unattended.
 
@@ -31,12 +44,12 @@ Add `config/source-apps/<name>.json`: `github` (owner/repo with releases),
 `bundle_id`, `app`, `needs` (commands), `build` (shell command run in the
 checkout), `product` (built app, relative to the checkout), `data` and
 `leftovers` (paths relative to home: backed up before install, removed after
-build). Check first that the license allows a self-built copy to be used.
+build), and optionally `preflight` (`command` that must succeed, `fix` to print). Check first that the license allows a self-built copy to be used.
 
 ## VoiceInk
 
-The build also needs Xcode's Metal toolchain: `xcodebuild -downloadComponent
-MetalToolchain` (no sudo; repeat if a new Xcode asks for it).
+The build also needs Xcode's Metal toolchain (no sudo; a new Xcode may need it
+again).
 
 GPL-3.0; `make local` is the project's own unsigned build and compiles as
 licensed. Compared with the vendor build it has no iCloud dictionary sync and no

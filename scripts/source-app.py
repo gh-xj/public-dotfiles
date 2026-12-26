@@ -76,6 +76,9 @@ def build(name, recipe, tag):
         sys.exit(f"missing build tools: {', '.join(missing)}")
     if subprocess.run(["xcodebuild", "-version"], env=env, capture_output=True).returncode:
         sys.exit("xcodebuild does not run: install Xcode and accept its license")
+    preflight = recipe.get("preflight")
+    if preflight and subprocess.run(preflight["command"], shell=True, env=env, capture_output=True).returncode:
+        sys.exit(f"missing build component; run: {preflight['fix']}")
     source = work_dir(name) / "src"
     if not (source / ".git").is_dir():
         run("git", "clone", "--quiet", f"https://github.com/{recipe['github']}.git", str(source))
