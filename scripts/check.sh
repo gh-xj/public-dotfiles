@@ -57,6 +57,7 @@ python3 scripts/test-rex-resume-hook.py
 python3 scripts/test-macos-settings.py
 python3 scripts/test-karabiner.py
 python3 scripts/test-provenance.py
+python3 scripts/test-source-app.py
 python3 scripts/test-public-control.py "$generation"
 python3 scripts/test-check-guards.py
 python3 scripts/test-gitleaks-hook.py

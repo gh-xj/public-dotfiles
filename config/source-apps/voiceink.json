@@ -1,0 +1,10 @@
+{
+  "github": "Beingpax/VoiceInk",
+  "bundle_id": "com.prakashjoshipax.VoiceInk",
+  "app": "VoiceInk.app",
+  "needs": ["git", "cmake", "xcodebuild"],
+  "build": "make local LOCAL_CODESIGN_IDENTITY=-",
+  "product": ".local-build/Build/Products/Release/VoiceInk.app",
+  "data": ["Library/Application Support/com.prakashjoshipax.VoiceInk"],
+  "leftovers": ["Downloads/VoiceInk.app"]
+}

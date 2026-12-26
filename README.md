@@ -33,6 +33,7 @@ Home Manager targets receive a timestamped backup extension.
 
 For daily plan, diagnosis, and scoped apply commands from any directory, see
 [Daily dotfiles operations](docs/dotfiles-operations.md).
+Open-source apps built locally instead of installed: [docs/source-apps.md](docs/source-apps.md).
 
 You can still build the host-native public Home Manager example without
 touching your home directory:

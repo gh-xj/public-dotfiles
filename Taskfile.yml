@@ -57,6 +57,7 @@ tasks:
           echo "macOS settings, Homebrew ledgers, command provenance: skip (darwin only)"
         else
           python3 scripts/macos-settings.py diff || status=1
+          python3 scripts/source-app.py check
           brew_cmd="$(command -v brew || true)"
           [ -n "$brew_cmd" ] || brew_cmd="$(for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ ! -x "$candidate" ] || { printf '%s\n' "$candidate"; break; }; done)"
           provenance_args=""
