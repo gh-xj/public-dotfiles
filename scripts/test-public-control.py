@@ -422,6 +422,15 @@ main --apply
         got = subprocess.run(["git", "-C", str(repo), "config", "--local", "pull.rebase"], capture_output=True, text=True).stdout.strip()
         assert got == expected, (mode, got)
     assert subprocess.run(["git", "-C", str(repo), "config", "--local", "pull.ff"], capture_output=True, text=True).stdout.strip() == "only"
+    # The generated flake locks a hash of the checkout, .git included, so apply
+    # may write repo config only before the build.
+    steps = "guard_private_overlay_apply preflight ensure_nix set_pull_policy write_bootstrap_flake build_activation apply_home_manager"
+    stubs = "".join(f'{step}() {{ echo {step} >>"$order"; }}\n' for step in steps.split())
+    order = fixture / "order"
+    subprocess.run(["/bin/bash", "-c", source + f'\norder="$1"; host_platform=x86_64-linux\n{stubs}main --apply', "fixture", str(order)],
+                   env={**os.environ, "XDG_STATE_HOME": str(fixture)}, check=True, capture_output=True)
+    called = order.read_text().split()
+    assert called.index("set_pull_policy") < called.index("write_bootstrap_flake") < called.index("apply_home_manager"), called
 print("bootstrap generation fails closed and quotes literal Nix interpolation")
 
 

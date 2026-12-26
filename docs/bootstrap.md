@@ -231,6 +231,12 @@ appended to it. To install a subset, override it:
 The login shell stays manual machine state: set zsh as the account's login shell
 yourself, or the delivered zsh configuration is not loaded at login.
 
-Unverified without a Linux builder: the actual build, activation, zsh startup
-and locale, `task doctor` on a real host, the SSH/OSC 52 clipboard path, and
-old-glibc hosts. Record such targets as unverified.
+Verified on 2026-12-25 in an emulated x86_64 Debian 12 machine (OrbStack on
+Apple silicon): the full build, plan, apply, rollback, zsh startup, the UTF-8
+locale, and `task doctor`, including that it fails on a drifted file. A bare
+host first needs `git`, `python3` and Nix, plus a C compiler for Neovim's
+treesitter parsers. Under emulation Nix also needs `filter-syscalls = false`.
+
+Still unverified: a physical host, the SSH/OSC 52 clipboard path, and old-glibc
+hosts. The two lazygit copy commands call `pbcopy`, which Linux does not have.
+Record such targets as unverified.

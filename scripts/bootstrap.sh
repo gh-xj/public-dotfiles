@@ -88,6 +88,7 @@ host_system() {
 preflight() {
   host_platform="$(host_system)"
   have_cmd git || die "missing required command: git"
+  [ "$mode" != plan ] || have_cmd python3 || die "missing required command: python3"
   [ "$host_platform" = x86_64-linux ] || have_cmd zsh || die "missing required command: zsh"
   info "Home Manager target: $target_user at $target_home ($host_platform)"
 }
@@ -218,6 +219,8 @@ main() {
     rollback_home_manager
     return
   fi
+  # Before the build: the flake locks a hash of this checkout, .git included.
+  set_pull_policy || die "cannot set repo-local pull policy"
   flake_dir="$(write_bootstrap_flake)" || die "cannot generate local Home Manager flake"
   build_activation "$flake_dir"
 
@@ -230,7 +233,6 @@ main() {
     return 0
   fi
 
-  set_pull_policy || die "cannot set repo-local pull policy"
   apply_home_manager "$flake_dir"
   if [ "$host_platform" = x86_64-linux ]; then
     info "Home Manager apply complete"
