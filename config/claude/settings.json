@@ -112,6 +112,16 @@
             "command": "\"$HOME/.local/bin/agent-guard\" post-edit"
           }
         ]
+      },
+      {
+        "matcher": "CronCreate|CronDelete|ScheduleWakeup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.local/libexec/agent-cron/session-hook\"; [ -x \"$f\" ] && \"$f\"; true",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },
