@@ -11,7 +11,7 @@ import unicodedata
 from pathlib import Path
 
 DEFAULT_FONT = "/System/Library/Fonts/Menlo.ttc"
-DEFAULT_CJK_FONT = "/System/Library/Fonts/PingFang.ttc"
+DEFAULT_CJK_FONT = "/System/Library/Fonts/Hiragino Sans GB.ttc"  # macOS 27 has no PingFang.ttc
 
 
 def parse_lines(spec, total):
