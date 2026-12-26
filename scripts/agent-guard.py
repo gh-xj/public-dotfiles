@@ -338,8 +338,8 @@ def destructive_brew(command):
         verbs = [a for a in args[1:] if a in ("cleanup", "install", "upgrade")]
         if "cleanup" in verbs and "--dry-run" not in args:
             return "brew bundle cleanup"
-        if verbs and verbs[0] != "cleanup" and "--force-cleanup" in args:
-            return f"brew bundle {verbs[0]} --force-cleanup"
+        if "--force-cleanup" in args:  # with no subcommand, `brew bundle` installs
+            return "brew bundle --force-cleanup"
     return None
 
 
