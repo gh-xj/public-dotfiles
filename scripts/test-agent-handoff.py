@@ -28,7 +28,10 @@ with tempfile.TemporaryDirectory() as tmp:
     tool.write_text("#!/bin/sh\n")
     tool.chmod(0o755)
     status = Path(tmp) / "status.json"
-    pane = handoff.PANE.replace("vared -p '%# ' line ||", "true ||").replace("read -k1", "")
-    subprocess.run(["zsh", "-f", "-c", pane, "zsh", "banner", "handoff-probe", "", str(status)],
-                   env={"HOME": tmp, "PATH": "/usr/bin:/bin"}, capture_output=True, check=True)
+    pane = handoff.PANE.replace("vared -p '%# ' line; typed=$?", "true; typed=$?").replace("read -k1", "")
+    assert pane.count("true; typed=$?") == 1, "the prompt line moved; the pane would wait for input"
+    shown = subprocess.run(["zsh", "-f", "-c", pane, "zsh", "banner", "handoff-probe", "", str(status), "d2h5"],
+                           env={"HOME": tmp, "PATH": "/usr/bin:/bin"}, capture_output=True, check=True, text=True).stdout
+    blocked = shown.index("\x1b]7501;state=blocked:kind=permission:app=agent-handoff:msg=d2h5\x1b\\")
+    assert blocked < shown.index("\x1b]7501;state=clear\x1b\\"), "blocked while waiting, cleared before it runs"
     assert json.loads(status.read_text())["exit"] == 0, status.read_text()
