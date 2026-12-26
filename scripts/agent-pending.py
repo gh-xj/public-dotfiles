@@ -314,43 +314,84 @@ def read_key(timeout):
     return ""
 
 
+VERBS = {"": "跳过去", "o": "打开链接", "d": "划掉"}
+IDLE = {"verb": "", "digits": "", "picked": ""}
+
+
+def press(state, key, listed):
+    """One key: (next state, chosen item id or None).
+
+    A digit acts at once only while every number is one digit and nothing gets removed; otherwise
+    the whole number is read, its item is shown, and Enter confirms. The choice is kept by id so a
+    list that changes meanwhile cannot move it onto another item.
+    """
+    if key in ("d", "o"):
+        return {**IDLE, "verb": key}, None
+    if key in ("\r", "\n"):
+        return (IDLE, state["picked"]) if state["picked"] else (state, None)
+    if key in ("\x7f", "\b"):
+        digits = state["digits"][:-1]
+    elif key in "0123456789" and key:
+        digits = (state["digits"] + key).lstrip("0")
+    else:
+        return IDLE, None
+    number = int(digits or 0)
+    picked = listed[number - 1]["id"] if 0 < number <= len(listed) else ""
+    if picked and len(listed) < 10 and state["verb"] != "d":
+        return IDLE, picked
+    return {**state, "digits": digits, "picked": picked}, None
+
+
+def prompt(state, listed):
+    verb = VERBS[state["verb"]]
+    for number, item in enumerate(listed, 1):
+        if item["id"] == state["picked"]:
+            return f"{verb} [{number}] {clean(item['todo'])}\n回车确认  退格改数字  Esc 取消"
+    if state["digits"]:
+        return f"{verb}: 没有第 {state['digits']} 项  退格改数字  Esc 取消"
+    return f"{verb} → 哪一项?" if state["verb"] else ""
+
+
 def ui(client, raised_by=""):
     saved = termios.tcgetattr(sys.stdin)
     tty.setcbreak(sys.stdin)
-    shown, verb, had_items = None, "", False
+    shown, state, had_items = None, IDLE, False
     try:
         while True:
             listed = [item for item in items() if not raised_by or item.get("raised_by") == raised_by]
             if had_items and not listed:
                 return  # everything got done: the layer closes with this program
             had_items = bool(listed)
-            screen = render(listed) + ("\n数字=跳过去  o 数字=打开链接  d 数字=划掉  q=关闭" if listed else "\n按任意键关闭")
-            if verb:
-                screen += f"\n{verb} → 哪一项?"
+            hint = "数字=跳过去  o 数字=打开链接  d 数字=划掉(回车确认)  q=关闭"
+            if len(listed) >= 10:
+                hint = "数字+回车=跳过去  o 数字+回车=打开链接  d 数字+回车=划掉  q=关闭"
+            screen = render(listed) + ("\n" + hint if listed else "\n按任意键关闭")
+            asked = prompt(state, listed)
+            if asked:
+                screen += "\n" + asked
             if screen != shown:
                 print("\033[H\033[2J" + screen, flush=True)
                 shown = screen
             key = read_key(2)
             if not key:
                 continue
-            if not listed or key in ("q", "\033"):
+            if not listed or key == "q" or (key == "\033" and state == IDLE):
                 return
-            if key in ("d", "o"):
-                verb = key
+            verb = state["verb"]
+            state, chosen = press(state, key, listed)
+            item = next((x for x in listed if x["id"] == chosen), None)
+            if not item:
                 continue
-            if key.isdigit() and 0 < int(key) <= len(listed):
-                item = listed[int(key) - 1]
-                if verb == "d":
-                    done(item["id"])
-                elif verb == "o":
-                    if item["url"].startswith(("http://", "https://")):
-                        rex("open", item["url"])
-                elif item["session"] and item["window"]:
-                    target = ["-C", client] if client else []
-                    rex(*target, "do", "session.select", "session_id=" + item["session"],
-                        "window_id=" + item["window"])
-                    return
-            verb = ""
+            if verb == "d":
+                done(item["id"])
+            elif verb == "o":
+                if item["url"].startswith(("http://", "https://")):
+                    rex("open", item["url"])
+            elif item["session"] and item["window"]:
+                target = ["-C", client] if client else []
+                rex(*target, "do", "session.select", "session_id=" + item["session"],
+                    "window_id=" + item["window"])
+                return
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, saved)
 

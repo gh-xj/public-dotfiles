@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,31 @@ import tempfile
 import threading
 
 script = Path(__file__).resolve().parent / "agent-pending.py"
+spec = importlib.util.spec_from_file_location("agent_pending", script)
+pending = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pending)
+
+
+def typed(keys, listed):
+    """Every id chosen while pressing keys, and the final state."""
+    state, chosen = pending.IDLE, []
+    for key in keys:
+        state, picked = pending.press(state, key, listed)
+        if picked:
+            chosen.append(picked)
+    return state, chosen
+
+
+many = [{"id": f"i{n}", "todo": f"thing {n}"} for n in range(1, 36)]
+state, chosen = typed("d12", many)
+assert not chosen and "[12] thing 12" in pending.prompt(state, many), "show the item, strike nothing yet"
+assert typed("d12\n", many)[1] == ["i12"] and typed("35\r", many)[1] == ["i35"]
+assert typed("o2\n", many)[1] == ["i2"] and not typed("d40\n", many)[1] and not typed("d12\033\n", many)[1]
+assert typed("d12\x7f\n", many)[1] == ["i1"], "backspace edits the number"
+state, _ = typed("d12", many)
+assert pending.press(state, "\n", many[3:])[1] == "i12", "the choice follows the item, not its position"
+few = many[:9]
+assert typed("3", few)[1] == ["i3"] and not typed("d3", few)[1] and typed("d3\n", few)[1] == ["i3"]
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp)
     env = {"HOME": tmp, "PATH": "/usr/bin:/bin", "AGENT_PENDING_DIR": str(home / "pending")}
