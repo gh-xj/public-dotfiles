@@ -52,6 +52,7 @@ python3 scripts/test-health-snapshot.py
 python3 scripts/test-ssh-identity.py >/dev/null
 python3 scripts/test-render-snippet.py >/dev/null
 python3 scripts/test-home-drift-nested.py >/dev/null
+python3 scripts/test-verify-home-drift.py
 python3 scripts/test-rex-resume-hook.py
 python3 scripts/test-macos-settings.py
 python3 scripts/test-karabiner.py

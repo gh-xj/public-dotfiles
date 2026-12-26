@@ -16,7 +16,6 @@ MISE_COMMANDS = {
     "node": {"node", "npm", "npx", "corepack"},
     "go": {"go", "gofmt"},
     "rust": {"cargo", "rustc", "rustdoc", "rustfmt", "clippy-driver"},
-    "bun": {"bun", "bunx"},
     "python": {"python", "python3"},
     "uv": {"uv", "uvx"},
     "npm:prettier": {"prettier"},
@@ -26,7 +25,6 @@ MISE_COMMANDS = {
     "npm:@larksuite/cli": {"lark-cli"},
     "npm:@playwright/cli": {"playwright-cli"},
     "npm:ccusage": {"ccusage"},
-    "npm:markdownlint-cli2": {"markdownlint-cli2"},
 }
 
 
