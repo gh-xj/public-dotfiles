@@ -32,6 +32,9 @@ marked programs are settled; until then new programs are recorded, not stopped.
 - A program with an allow-everything rule is not recorded. LuLu makes such rules
   for Apple programs and for apps installed before it. Do not add them for
   `curl`, `ssh`, `node` or `python`: malware borrows those.
+- LuLu 4.6.0 turns the list off when its Settings window closes without the
+  Lists page having been opened. Open Lists before you close Settings;
+  `lulu-firewall setup` puts the list back.
 - The list has IPv4 addresses only, so a connection over IPv6 is never matched.
 - LuLu takes one list. This is HaGeZi's threat-intelligence IP list, because
   LuLu can match host names only for some programs. LuLu reloads it daily and
