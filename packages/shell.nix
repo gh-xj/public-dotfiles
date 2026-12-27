@@ -3,7 +3,12 @@ let plugins = import ./zsh-plugins.nix pkgs; in [
   pkgs.bash
   pkgs.bat
   pkgs.btop
-  pkgs.coreutils
+  # GNU stat and date would shadow the macOS ones that scripts and agents write for.
+  (pkgs.symlinkJoin {
+    name = "coreutils-keeping-system-stat-date";
+    paths = [ pkgs.coreutils ];
+    postBuild = "rm $out/bin/stat $out/bin/date";
+  })
   pkgs.eza
   pkgs.fastfetch
   pkgs.fd
