@@ -64,6 +64,9 @@ assert typed("d12\x7f\n", many)[1] == ["i1"], "backspace edits the number"
 state, _ = typed("d12", many)
 assert pending.press(state, "\n", many[3:])[1] == "i12", "the choice follows the item, not its position"
 few = many[:9]
+two = [{"id": "x", "todo": "看两处：① 打 (408) 555-0100 ② 看账单"}, {"id": "y", "todo": "打 (408) 555-0100，按 1) 再说"}]
+assert "写着 2 步" in pending.prompt(typed("d1", two)[0], two) and "步" not in pending.prompt(typed("d2", two)[0], two)
+assert pending.steps("1）登录 2) 改 3）退出") == 3 and "步" not in pending.prompt({**pending.IDLE, "picked": "x"}, two)
 body = "\n".join(["head", *("字" * 30 for _ in range(20))])  # each of the 20 lines takes two rows of 40 columns
 screen, page = pending.paged(body, "keys", 0, (40, 12))
 assert screen.startswith("head") and screen.endswith("keys") and "第 1/" in screen and page == 0, screen
@@ -192,7 +195,7 @@ with tempfile.TemporaryDirectory() as tmp:
         store.parent.mkdir()
         subprocess.run([real, "init"], cwd=store.parent, env=env, check=True, capture_output=True)
     with (hub / "config.yaml").open("a") as config:
-        config.write("stores:\n  me: .work\n  bee: ../other/.work\n")
+        config.write("stores:\n  me: .work\n  bee: ../other/.work\n  aged: ../other/.work # an older name\n")
     env["WORK_ACTOR"] = "lane"
 
     def work(store, *a):
@@ -329,9 +332,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [i["id"] for i in shown] == ["me:W-1"] and shown[0]["where"] == "here" and shown[0]["url"] == "u" and not rest
     assert pending.board([card], [todo], raised_by="block:b") == ([], [])
     assert pending.board([card], [todo])[1][0]["id"] == "me:W-1" and pending.board([card], [])[0] == [card]
-    del env["AGENT_PENDING_STORE"], env["WORK_ACTOR"]
+    # A lost switch file is reported and the count stays; without a tally it is off, and only this machine counts.
     work(hub, "new", "three", "blocked_on=xj", "ask=do three", "deadline=" + day(1))
-    assert "do three" not in run("list").stdout and "(" not in run("count").stdout, "without a registry only this machine"
+    assert run("check").returncode == 0 and run("count").stdout.startswith("1 (")
+    del env["AGENT_PENDING_STORE"], env["WORK_ACTOR"]
+    listed = run("list").stdout
+    assert "work-store 不见了" in listed and "时有 1 条" in listed and "do three" not in listed, listed
+    assert run("check").returncode and run("count").stdout.startswith("1 (")
+    switch = home / ".config/public-dotfiles/work-store"
+    switch.parent.mkdir(parents=True)
+    switch.write_text("~/hub/.work\n")
+    assert run("check").returncode == 0 and "do three" in run("list").stdout, "the file turns it on"
+    switch.unlink()
+    (home / "pending/tally").unlink()
+    assert "不见了" not in run("list").stdout and run("check").returncode == 0 and run("count").stdout.strip() == "0"
 
     # Adding from a Rex pane pops one unfocused layer for that pane; a fake rex records what it is asked.
     calls = home / "rex-calls"

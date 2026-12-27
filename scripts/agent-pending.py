@@ -4,7 +4,8 @@
 The `work` stores are the only ledger. Every open item whose blocked_on is the owner is read live from
 all registered stores; those due within a week or overdue are listed, the rest is one line. The registry
 is the config.yaml of the store named in ~/.config/public-dotfiles/work-store (or AGENT_PENDING_STORE);
-without that file the list is only what is on this machine.
+without that file the list is only what is on this machine. To turn it off on purpose, also delete the
+tally in the state directory: a tally without that file is reported as a lost file.
 
 `add` makes a work item wait for the owner (--id), or files a new one in the store it runs from, and
 pops an unfocused layer over that window (--no-float to skip). `done` answers the item, so it goes back
@@ -46,6 +47,7 @@ DEFAULT_TTL_HOURS = 14 * 24
 FINISHED = ("done", "cancelled")
 OWNER = "xj"  # matched inside blocked_on, case ignored
 SOON_DAYS = 7
+SWITCH = Path("~/.config/public-dotfiles/work-store")
 REREAD_SECONDS = 60
 
 
@@ -215,19 +217,28 @@ def hub():
     path = os.getenv("AGENT_PENDING_STORE")
     if path is None:
         try:
-            path = (Path.home() / ".config/public-dotfiles/work-store").read_text().strip()
-        except FileNotFoundError:
+            path = SWITCH.expanduser().read_text().strip()
+        except OSError:
             path = ""
     return os.path.expanduser(path)
 
 
 def stores():
-    """{store path: name}. A store registered twice keeps its first name. Raises if unknown."""
+    """{store path: name}. A store registered twice goes by the name written first. Raises if unknown."""
     answer, error = work("--store", hub(), "stores")
     if error or not answer:
         raise RuntimeError(error or "work stores failed")
+    try:
+        text = (Path(hub()) / "config.yaml").read_text()  # `work stores` sorts by name
+    except OSError:
+        text = ""
+
+    def written(store):
+        line = re.search(rf"^\s+{re.escape(store['name'])}:", text, re.M)
+        return line.start() if line else len(text)
+
     named = {}
-    for store in answer["stores"]:
+    for store in sorted(answer["stores"], key=written):
         named.setdefault(str(Path(store["path"]).resolve()), store["name"])
     named.setdefault(str(Path(hub()).resolve()), "")
     return named
@@ -265,13 +276,13 @@ def clock(at):
 
 def waiting():
     """(work items that wait for the owner, as cards; one line for each store that could not be read)."""
-    if not hub():
-        return [], []
     before = tally()
+    known = sum(map(len, before["stores"].values()))
+    if not hub():
+        return [], [f"开关文件 {SWITCH} 不见了，各库的单都没列出，{clock(before['at'])} 时有 {known} 条"] if before["at"] else []
     try:
         named = stores()
     except RuntimeError as error:
-        known = sum(map(len, before["stores"].values()))
         return [], [f"待办登记表读不到，{clock(before['at'])} 时有 {known} 条: {error}"]
     with ThreadPoolExecutor(8) as pool:
         answers = list(pool.map(lambda path: work("--store", path, "ls", "--where", "blocked_on~" + OWNER), named))
@@ -492,7 +503,7 @@ def board(cards, found, everything=False, raised_by=""):
 
 def count():
     """How many the layer would list, by the last full read; cards are read now."""
-    last = tally() if hub() else {"at": 0, "stores": {}}
+    last = tally()
     known = {(path, identifier): deadline for path, listed in last["stores"].items() for identifier, deadline in listed}
     total = sum(map(soon, known.values())) + sum(key(card) not in known for card in items())
     return f"{total} ({clock(last['at'])})" if last["at"] else str(total)
@@ -600,11 +611,18 @@ def press(state, key, listed):
     return {**state, "digits": digits, "picked": picked}, None
 
 
+def steps(text):
+    """How many numbered steps a text spells out: ①② or 1) 2)."""
+    return max(len(set(re.findall("[①-⑳]", text))), len(set(re.findall(r"(?<!\d)[1-9](?=[)）])", text))))
+
+
 def prompt(state, listed):
     verb = VERBS[state["verb"]]
     for number, item in enumerate(listed, 1):
         if item["id"] == state["picked"]:
-            return f"{verb} [{number}] {clean(item['todo'])}\n回车确认  退格改数字  Esc 取消"
+            several = steps(item["todo"]) if state["verb"] == "d" else 0
+            warning = f"\n这条写着 {several} 步，回车算全做完了；还差一步就按 Esc，告诉提它的窗口" if several > 1 else ""
+            return f"{verb} [{number}] {clean(item['todo'])}{warning}\n回车确认  退格改数字  Esc 取消"
     if state["digits"]:
         return f"{verb}: 没有第 {state['digits']} 项  退格改数字  Esc 取消"
     return f"{verb} → 哪一项?" if state["verb"] else ""
