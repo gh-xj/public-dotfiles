@@ -53,6 +53,20 @@ class Environment(unittest.TestCase):
         self.assertEqual(self.path("/usr/bin", ""), "/usr/bin")
 
 
+class Downloads(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "macOS policy")
+    def test_children_inherit_the_download_policy(self):
+        # In a child process, so the test runner keeps its own policy.
+        probe = 'import ctypes; print(ctypes.CDLL(None).getiopolicy_np(3, 0))'
+        code = ("import importlib.util, subprocess, sys\n"
+                "s = importlib.util.spec_from_file_location('c', sys.argv[1]); m = importlib.util.module_from_spec(s)\n"
+                "s.loader.exec_module(m); m.allow_downloads()\n"
+                "subprocess.run([sys.executable, '-c', sys.argv[2]], check=True)\n")
+        done = subprocess.run([sys.executable, "-B", "-c", code, str(Path(__file__).with_name("claude-shape.py")), probe],
+                              capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.strip(), "2")
+
+
 class RetiredModels(unittest.TestCase):
     SID = "0c74642e-622f-4949-86bd-2f2febee820d"
 

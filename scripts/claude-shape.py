@@ -174,6 +174,21 @@ def declared_path(env):
     return done.stdout if done.returncode == 0 else ""
 
 
+def allow_downloads():
+    """Let claude and its shells read online-only (Dropbox) files.
+
+    Rex starts processes with downloads off, so the read fails with "Resource deadlock avoided";
+    the policy is inherited by children. getiopolicy/setiopolicy (3, 0): materialize dataless files.
+    """
+    if sys.platform != "darwin":
+        return
+    try:
+        import ctypes
+        ctypes.CDLL(None).setiopolicy_np(3, 0, 2)
+    except (OSError, AttributeError) as error:
+        debug(f"iopolicy error: {error}")
+
+
 def claude_environment():
     env = os.environ.copy()
     # Rex resumes a session from its server's own PATH (system directories only), and Claude Code hands
@@ -546,6 +561,7 @@ def main():
     if real is None:
         sys.stderr.write("claude-shape: cannot find the real claude binary\n")
         return 127
+    allow_downloads()
     args = resume_model_args(args)
     if not should_wrap(args):
         os.execve(real, ["claude", *args], claude_environment())
