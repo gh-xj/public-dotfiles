@@ -71,7 +71,9 @@ backend = "npm:prettier"
 [[tools."pipx:yt-dlp"]]
 version = "2026.12.12"
 backend = "pipx:yt-dlp"
-options = { extras = "default" }
+
+[tools."pipx:yt-dlp".options]
+extras = "default"
 
 [[tools.python]]
 version = "3.14.8"
