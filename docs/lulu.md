@@ -12,13 +12,17 @@ list are blocked even in quiet mode.
    Settings > General > Login Items & Extensions, allow it to filter network
    content, and keep LuLu's default options.
 3. `lulu-firewall setup` writes the shared settings (sudo) and restarts the
-   filter. Running it again changes nothing. `lulu-firewall status` checks.
+   filter. Running it again changes nothing. `lulu-firewall status` checks, and
+   tries a listed address nobody can reach: LuLu must refuse it at once.
 
 ## Review
 
 `lulu-firewall review --days 7` groups the recorded connections by program and
 marks the ones worth a look. A mark is a reason to check, not a verdict. Its
 output shows which services the owner uses: keep it out of this repo.
+
+It ends with what LuLu blocked. Only the system log has that, and a busy Mac may
+keep it for just a few hours.
 
 Edit or delete rules in LuLu's Rules window. Leave quiet mode only once the
 marked programs are settled; until then new programs are recorded, not stopped.
@@ -28,6 +32,7 @@ marked programs are settled; until then new programs are recorded, not stopped.
 - A program with an allow-everything rule is not recorded. LuLu makes such rules
   for Apple programs and for apps installed before it. Do not add them for
   `curl`, `ssh`, `node` or `python`: malware borrows those.
+- The list has IPv4 addresses only, so a connection over IPv6 is never matched.
 - LuLu takes one list. This is HaGeZi's threat-intelligence IP list, because
   LuLu can match host names only for some programs. LuLu reloads it daily and
   matches exact addresses. If the download fails, nothing is blocked by it.

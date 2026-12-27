@@ -2,17 +2,22 @@
 """Set up and review LuLu, the outbound firewall. See docs/lulu.md.
 
   lulu-firewall setup          write the shared settings (asks for sudo) and restart LuLu's filter
-  lulu-firewall status         compare the live settings with the shared ones; exit 1 on a difference
+  lulu-firewall status         compare the live settings with the shared ones and test that a listed
+                               address is blocked; exit 1 on a problem
   lulu-firewall review [--days N] [--offline]
-                               group recorded connections by program and mark the ones worth a look
+                               group recorded connections by program, mark the ones worth a look, and
+                               list what LuLu blocked
 """
 import argparse
 import collections
 import datetime
+import errno
 import ipaddress
+import json
 import os
 import plistlib
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -30,7 +35,7 @@ SETTINGS = {
 APPLE_EPOCH = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
 AD_HOC = 4  # LuLu's enum Signer: None, Apple, AppStore, DevID, AdHoc
 # Tools malware borrows: an allow-everything rule for one of these hides what it is used for.
-BORROWED = re.compile(r"^(curl|wget|nc|ncat|socat|ssh|osascript|(ba|z|k|tc)?sh|perl|ruby|php|node|bun|deno|python[\d.]*)$", re.I)
+BORROWED = re.compile(r"^(curl|wget|nc|ncat|socat|ssh|git-remote-https?|osascript|(ba|z|k|tc)?sh|perl|ruby|php|node|bun|deno|python[\d.]*)$", re.I)
 TEMPORARY = re.compile(r"^(/private)?/(tmp|var/(folders|tmp))/|/Downloads/|^/Users/Shared/")
 MANAGED = ("/nix/store/", "/opt/homebrew/", "/usr/local/Cellar/")
 USUAL_PORTS = {"*", "22", "53", "80", "123", "443", "853", "993", "5223", "5228"}
@@ -98,6 +103,48 @@ def threat_list():
     return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
 
 
+def refused(address):
+    """LuLu fails a blocked connection at once; without it, an address nobody can reach times out."""
+    with socket.socket() as probe:
+        probe.settimeout(3)
+        return probe.connect_ex((address, 443)) == errno.EBADF
+
+
+def blocking_problem():
+    try:
+        # Reserved addresses that ended up on the list: if LuLu does not block one, it still reaches nobody.
+        targets = [a for a in sorted(threat_list()) if not public_ip(a)]
+    except OSError as error:
+        return [f"blocking was not tested, the threat list did not download: {error}"]
+    if not targets:
+        return ["blocking was not tested, the threat list has no reserved address left to try"]
+    return [] if any(refused(a) for a in targets[:5]) else ["a listed address was not blocked: LuLu has not loaded the threat list"]
+
+
+def blocks(lines):
+    """Count LuLu's own log lines, "blocked PROGRAM -> HOST:PORT (rule: ...)", by program and address."""
+    found = collections.Counter()
+    for line in lines:
+        try:
+            message = json.loads(line).get("eventMessage") or ""
+        except ValueError:
+            continue
+        match = re.match(r"blocked (.+) -> (\S+) \(rule: ", message)
+        if match:
+            found[program(match[1]), match[2]] += 1
+    return found
+
+
+def print_blocks(days):
+    query = 'subsystem == "com.objective-see.lulu" AND eventMessage BEGINSWITH "blocked "'
+    log = subprocess.run(["/usr/bin/log", "show", "--style", "ndjson", "--last", f"{days or 30}d", "--predicate", query],
+                         capture_output=True, text=True, check=True)
+    found = blocks(log.stdout.splitlines())
+    print(f"\n{sum(found.values())} blocked connections still in the system log")
+    for (name, end), count in sorted(found.items()):
+        print(f"  {name} -> {end}" + (f" ({count} times)" if count > 1 else ""))
+
+
 def review(days, offline):
     listed = set() if offline else threat_list()
     cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days) - APPLE_EPOCH).total_seconds() if days else 0
@@ -116,6 +163,7 @@ def review(days, offline):
         print(f"\n{'!' if notes else ' '} {name}" + "".join(f"\n    ! {note}" for note in sorted(notes)))
         shown = sorted(ends)
         print("    " + ", ".join(shown[:12]) + (f", and {len(shown) - 12} more" if len(shown) > 12 else ""))
+    print_blocks(days)
 
 
 def differences():
@@ -132,8 +180,8 @@ def status():
     if not os.path.exists(f"{ROOT}/preferences.plist"):
         print("LuLu is not set up yet: open it and approve its system extension (docs/lulu.md)")
         return 1
-    problems = differences() + ([] if filter_pid() else ["the filter is not running"])
-    print("\n".join(problems) or "LuLu runs with the shared settings")
+    problems = differences() + (blocking_problem() if filter_pid() else ["the filter is not running"])
+    print("\n".join(problems) or "LuLu runs with the shared settings and blocks a listed address")
     return 1 if problems else 0
 
 
@@ -154,6 +202,10 @@ def setup():
         time.sleep(0.5)
         if filter_pid() not in ("", old):
             break
+    for _ in range(10):  # the filter downloads the list after it starts, and retries every 3 seconds
+        if not blocking_problem():
+            break
+        time.sleep(3)
     return status()
 
 
