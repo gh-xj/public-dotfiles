@@ -275,7 +275,7 @@ with tempfile.TemporaryDirectory() as tmp:
             run("done", card["id"])
 
     # check: a card goes once its item stopped waiting; a sent draft answers its item.
-    work(hub, "ask", "W-0004", "call them", "--to", "xj")
+    work(hub, "ask", "W-0004", "call them")
     old("cccccccc", work=link(hub, "W-0004"))
     assert run("check").returncode == 0 and "cccccccc" in ids(), "still waiting"
     work(hub, "answer", "W-0004", "called")

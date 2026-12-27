@@ -45,7 +45,8 @@ import uuid
 
 DEFAULT_TTL_HOURS = 14 * 24
 FINISHED = ("done", "cancelled")
-OWNER = "xj"  # matched inside blocked_on, case ignored
+OWNER = "xj"
+TURN = (OWNER, "owner")  # matched inside blocked_on, case ignored; `work ask` writes "owner" by default
 SOON_DAYS = 7
 SWITCH = Path("~/.config/public-dotfiles/work-store")
 REREAD_SECONDS = 60
@@ -249,7 +250,7 @@ def key(card):
 
 
 def waits(item):
-    return item["status"] not in FINISHED and OWNER in str(item.get("blocked_on") or "").lower()
+    return item["status"] not in FINISHED and any(name in str(item.get("blocked_on") or "").lower() for name in TURN)
 
 
 def find(ref, store=""):
@@ -296,10 +297,10 @@ def waiting():
     away = [path for path in named if path not in read and not (Path(path) / "config.yaml").exists()]
     away = [named.pop(path) for path in away]
     with ThreadPoolExecutor(8) as pool:
-        answers = list(pool.map(lambda path: work("--store", path, "ls", "--where", "blocked_on~" + OWNER), named))
+        answers = list(pool.map(lambda path: work("--store", path, "ls", "--where", "blocked_on!="), named))
     found, seen = [], {}
     for (path, name), (answer, error) in zip(named.items(), answers):
-        listed = answer["items"] if answer else []
+        listed = [item for item in answer["items"] if waits(item)] if answer else []
         if answer:
             read[path] = name
         seen[path] = [[item["id"], item.get("deadline")] for item in listed]
