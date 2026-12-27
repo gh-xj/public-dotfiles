@@ -366,9 +366,15 @@ def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAUL
         item["gmail"] = gmail
     if reply:
         item["reply"] = reply
-    if work:
+    replaced = []
+    if work:  # its earlier question was just overwritten, so the cards that asked it are over
         item["work"] = work
+        replaced = [card for card in items() if key(card) == key(item)]
+        for card in replaced:
+            item.update({field: card[field] for field in ("raised_by", "float") if card.get(field)})
     save(item)
+    for card in replaced:
+        remove(root() / f"{card['id']}.json", card, "asked again")
     return item["id"]
 
 

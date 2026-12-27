@@ -228,6 +228,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert asked.stdout.strip() == "me:W-0002" and "pay the bill" in asked.stderr, asked.stderr
     item = show(hub, "W-0002")
     assert item["ask"] == "pay it by phone" and item["next"] == "agent note" and item["deadline"] == day(1)
+    assert len([c for c in cards() if c["work"]["id"] == "W-0002"]) == 1
+    assert run("add", "pay it by phone", "--id", "me:W-0002", "--no-float").returncode == 0
+    assert len([c for c in cards() if c["work"]["id"] == "W-0002"]) == 1, "asking again replaces the card"
+    assert show(hub, "W-0002")["deadline"] == day(1), "without --deadline the item keeps its own"
     work(hub, "new", "over", "status=done")
     assert run("add", "again", "--id", "me:W-0005").returncode, "a finished work item is not listed"
     assert run("add", "again", "--id", "me:W-0999").returncode, "an unknown work item is not listed"
