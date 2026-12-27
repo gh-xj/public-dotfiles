@@ -3,7 +3,7 @@
 `config/macos/settings.json` is the public, user-level defaults ledger. It
 syncs keyboard repeat, pointer and trackpad behavior, input sources, symbolic
 hotkeys, menu bar/Mission Control/Stage Manager layout, desktop icons,
-Finder, Raycast plain preferences, and Super Easy Timer.
+Finder, and Raycast plain preferences.
 
 Home Manager runs `macos-settings apply` during activation. Apply preserves
 plist types, merges symbolic hotkeys one ID at a time, reloads user settings,
