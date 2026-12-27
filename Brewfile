@@ -16,6 +16,7 @@ cask "karabiner-elements" # needs: .config/karabiner
 cask "amethyst" # needs: .config/amethyst
 cask "raycast" # needs: .config/raycast
 cask "orbstack" if macos_major >= 14 # needs: docker on ~/.orbstack/bin
+cask "lulu" # needs: scripts/lulu-firewall.py; approve once by hand, docs/lulu.md
 cask "google-chrome" # baseline: browser
 cask "claude" # baseline: agent app
 cask "chatgpt" # baseline: agent app (Codex desktop merged into it)

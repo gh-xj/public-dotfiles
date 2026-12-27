@@ -46,6 +46,7 @@ python3 scripts/test-agent-pending.py
 python3 scripts/test-claude-shape.py
 python3 scripts/test-shell-startup-probe.py
 python3 scripts/test-apfs-size.py
+python3 scripts/test-lulu-firewall.py
 python3 scripts/test-workstation-pressure.py
 python3 scripts/test-restic-freshness.py
 python3 scripts/test-health-snapshot.py

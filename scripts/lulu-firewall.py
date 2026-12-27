@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Set up and review LuLu, the outbound firewall. See docs/lulu.md.
+
+  lulu-firewall setup          write the shared settings (asks for sudo) and restart LuLu's filter
+  lulu-firewall status         compare the live settings with the shared ones; exit 1 on a difference
+  lulu-firewall review [--days N] [--offline]
+                               group recorded connections by program and mark the ones worth a look
+"""
+import argparse
+import collections
+import datetime
+import ipaddress
+import os
+import plistlib
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+
+ROOT = "/Library/Objective-See/LuLu"
+EXTENSION = "com.objective-see.lulu.extension"
+BLOCK_LIST = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/ips/tif.txt"
+# Quiet: allow and record what has no rule yet. The block list is checked first, so it still blocks.
+SETTINGS = {
+    "passiveMode": True, "passiveModeAction": 0, "passiveModeRules": 1,
+    "allowApple": True, "allowInstalled": True, "allowDNS": True, "allowLocalHost": True,
+    "blockMode": False, "useBlockList": True, "blockList": BLOCK_LIST,
+}
+APPLE_EPOCH = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
+AD_HOC = 4  # LuLu's enum Signer: None, Apple, AppStore, DevID, AdHoc
+# Tools malware borrows: an allow-everything rule for one of these hides what it is used for.
+BORROWED = re.compile(r"^(curl|wget|nc|ncat|socat|ssh|osascript|(ba|z|k|tc)?sh|perl|ruby|php|node|bun|deno|python[\d.]*)$", re.I)
+TEMPORARY = re.compile(r"^(/private)?/(tmp|var/(folders|tmp))/|/Downloads/|^/Users/Shared/")
+MANAGED = ("/nix/store/", "/opt/homebrew/", "/usr/local/Cellar/")
+USUAL_PORTS = {"*", "22", "53", "80", "123", "443", "853", "993", "5223", "5228"}
+
+
+def unarchive(data):
+    """Turn the NSKeyedArchiver file into plain dicts and lists."""
+    objects = data["$objects"]
+
+    def value(item):
+        if isinstance(item, plistlib.UID):
+            item = objects[item.data]
+        if isinstance(item, dict):
+            if "NS.keys" in item:
+                return {value(k): value(v) for k, v in zip(item["NS.keys"], item["NS.objects"])}
+            if "NS.objects" in item:
+                return [value(v) for v in item["NS.objects"]]
+            if "NS.time" in item:
+                return item["NS.time"]
+            return {k: value(v) for k, v in item.items() if k != "$class"}
+        return None if item == "$null" else item
+
+    return value(data["$top"]["root"])
+
+
+def program(path):
+    """One name per program: a Nix rebuild changes the hash and version, not the program."""
+    return re.sub(r"^/nix/store/[a-z0-9]{32}-([A-Za-z][\w+-]*?)-\d[^/]*", r"nix:\1", path)
+
+
+def public_ip(address):
+    try:
+        return ipaddress.ip_address(address).is_global
+    except ValueError:
+        return False
+
+
+def concerns(rule, listed=frozenset(), exists=os.path.exists):
+    path, address = rule.get("path") or "", rule.get("endpointAddr") or "*"
+    port, info = rule.get("endpointPort") or "*", rule.get("csInfo") or {}
+    found = []
+    if address in listed:
+        found.append("on the threat list")
+    if TEMPORARY.search(path):
+        found.append("runs from a temporary or download folder")
+    if not path.startswith(MANAGED) and (info.get("signatureStatus", -1) != 0 or info.get("signatureSigner") in (None, 0, AD_HOC)):
+        found.append("no verified signer")
+    if address == "*" and port == "*" and rule.get("action") and BORROWED.match(os.path.basename(path)):
+        found.append("allowed everywhere, so its connections are not recorded")
+    if public_ip(address) and port not in USUAL_PORTS:
+        found.append("bare IP address on an unusual port")
+    if path.startswith("/") and not path.startswith("/nix/store/") and not exists(path):
+        found.append("program no longer exists")
+    return found
+
+
+def load_rules():
+    with open(f"{ROOT}/rules.plist", "rb") as handle:
+        return [rule for entry in unarchive(plistlib.load(handle)).values() for rule in entry["rules"]]
+
+
+def threat_list():
+    with urllib.request.urlopen(BLOCK_LIST, timeout=30) as response:
+        lines = response.read().decode().splitlines()
+    return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
+def review(days, offline):
+    listed = set() if offline else threat_list()
+    cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days) - APPLE_EPOCH).total_seconds() if days else 0
+    rules = [r for r in load_rules() if (r.get("creation") or 0) >= cutoff]
+    groups = collections.defaultdict(lambda: (set(), set()))
+    for rule in rules:
+        ends, notes = groups[program(rule.get("path") or rule.get("key") or "?")]
+        verdict = "" if rule.get("action") else "BLOCK "
+        ends.add(f"{verdict}{rule.get('endpointAddr') or '*'}:{rule.get('endpointPort') or '*'}")
+        notes.update(concerns(rule, listed))
+    flagged = {name for name, (_, notes) in groups.items() if notes}
+    print(f"{len(rules)} rules, {len(groups)} programs, {len(flagged)} worth a look"
+          + ("" if offline else f"; compared with {len(listed)} threat addresses"))
+    for name in sorted(groups, key=lambda n: (n not in flagged, n.lower())):
+        ends, notes = groups[name]
+        print(f"\n{'!' if notes else ' '} {name}" + "".join(f"\n    ! {note}" for note in sorted(notes)))
+        shown = sorted(ends)
+        print("    " + ", ".join(shown[:12]) + (f", and {len(shown) - 12} more" if len(shown) > 12 else ""))
+
+
+def differences():
+    with open(f"{ROOT}/preferences.plist", "rb") as handle:
+        live = plistlib.load(handle)
+    return [f"{key}: {live.get(key)!r}, shared setting is {want!r}" for key, want in SETTINGS.items() if live.get(key) != want]
+
+
+def filter_pid():
+    return subprocess.run(["pgrep", "-x", EXTENSION], capture_output=True, text=True).stdout.strip()
+
+
+def status():
+    if not os.path.exists(f"{ROOT}/preferences.plist"):
+        print("LuLu is not set up yet: open it and approve its system extension (docs/lulu.md)")
+        return 1
+    problems = differences() + ([] if filter_pid() else ["the filter is not running"])
+    print("\n".join(problems) or "LuLu runs with the shared settings")
+    return 1 if problems else 0
+
+
+def setup():
+    if not os.path.exists(f"{ROOT}/preferences.plist") or not filter_pid():
+        return status()
+    if not differences():
+        return status()
+    plist = f"{ROOT}/preferences.plist"
+    for key, want in SETTINGS.items():
+        kind = {bool: "-bool", int: "-int", str: "-string"}[type(want)]
+        subprocess.run(["sudo", "defaults", "write", plist, key, kind, str(want).lower() if kind == "-bool" else str(want)], check=True)
+    subprocess.run(["sudo", "chmod", "644", plist], check=True)
+    old = filter_pid()
+    # The filter reads its settings only at start; macOS starts it again by itself.
+    subprocess.run(["sudo", "pkill", "-x", EXTENSION], check=True)
+    for _ in range(60):
+        time.sleep(0.5)
+        if filter_pid() not in ("", old):
+            break
+    return status()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("setup")
+    commands.add_parser("status")
+    look = commands.add_parser("review")
+    look.add_argument("--days", type=int, default=0, help="only rules made in the last N days")
+    look.add_argument("--offline", action="store_true", help="do not download the threat list")
+    options = parser.parse_args()
+    if options.command == "review":
+        return review(options.days, options.offline)
+    return setup() if options.command == "setup" else status()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
