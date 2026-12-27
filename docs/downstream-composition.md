@@ -46,17 +46,7 @@ writable ledger with `macos-settings --data FILE capture`. To roll back, remove
 the downstream declaration and switch; the public values are then restored.
 Keys the public baseline does not declare stay as they are.
 
-## Extension layer for a public Python script
-
-A documented pattern, not a stable API: public internal function names may change, so each overlay re-runs its tests
-against the pinned public revision. Prefer an upstream option or hook when the behavior is generic; use this only for
-downstream-specific behavior, and propose a stable hook if more than one downstream overrides the same function.
-
-- Inject the public script path (argument or env, never a hardcoded store hash), load it with `importlib`, override
-  a few functions, then call its `main`. See `examples/downstream/script-overlay.py`.
-- Test by copying the public script to a temporary path, loading the overlay against that copy, and asserting the
-  override; `skipUnless` the public source exists. See `scripts/test-downstream-overlay.py`.
-- Keep gateway names, model tiers and private markers out of the public example.
+## Remote agent-lane probes
 
 Remote agent-lane probes worth reusing downstream (the supervisor itself stays downstream):
 
@@ -87,19 +77,6 @@ Blank lines and `#` lines are ignored. Absolute paths, `..` components and
 duplicates fail evaluation. A missing source stays a dangling link, which
 `scripts/verify-home-drift.sh` reports as an unavailable declared target.
 `mkRepoFile` and `mkRepoTree` remain for explicit entries.
-
-## Vendor CLI skills and paste transport
-
-`scripts/skill-sync.py status|sync --config FILE` keeps an installed vendor
-CLI's skills current. The config (template: `config/skill-sync/example.json`)
-names the source (installed package dir, or git URL plus tag), the skills, and
-regex `edits`, each with a required `why`. Only skills already installed locally
-sync; local-only skills are untouched. `sync` is a dry run that prints a diff
-stat; `--apply` writes and records a baseline, and refuses skills hand-edited
-since that baseline unless `--force`. Keep real registries in the downstream.
-
-`scripts/paste-bundle.py encode|decode` moves files across a chat paste limit as
-split, checksummed text parts (`--max-chars`, default 20000).
 
 ## Upstream proposals
 

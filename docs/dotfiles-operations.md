@@ -147,22 +147,6 @@ threshold is absolute swap use equivalent to 25% of physical memory.
 `--notify` posts at most one macOS notification per `--cooldown-hours` (24) when
 the verdict is not ok, and records `~/.local/state/public-dotfiles/jobs/workstation-pressure.json`
 so doctor reports a stale probe. A failed notification is recorded, not fatal.
-Set `xj.publicDotfiles.pressure.enable = true` (off by default; `interval`,
-`swapRamPercent`, `uptimeDays`, `cooldownHours`) to schedule it hourly.
-
-`health-snapshot [--json] [--diff OLD.json] [--watch]` prints a versioned,
-sorted snapshot (uptime days, 1-minute load, free percent of the home volume,
-and the pressure verdict) with an ok/attention/failing triage. It never prints
-argv, environment values, process names, ports, or socket paths; every probe has
-a timeout and stdin from /dev/null. `--watch` is opt-in: it notifies after three
-consecutive non-ok runs, then once per cooldown. It never terminates a process.
-
-Use `apfs-size PATH...` before deleting APFS-heavy trees. It prints ordinary
-allocated bytes beside `ATTR_CMNEXT_PRIVATESIZE` bytes and counts hardlinks
-once. A tree made entirely of clones of itself can report near-zero private
-bytes even though deleting every copy eventually frees one shared allocation;
-confirm the actual reclaim with `df`.
-
 `vm.swapusage` used/total reads 90% or more on a calm Mac because swap files
 grow on demand, and `memory_pressure -Q` can report free memory while GiB are
 swapped. Judge absolute swap against RAM and the paging sample instead.
@@ -207,7 +191,7 @@ operation. Open-but-unlinked files can retain blocks until the process exits.
 | Consumer | Read-only check |
 | --- | --- |
 | Spotlight | `mdutil -s /` and CPU use of indexing processes |
-| Go build cache | `go env GOCACHE`, then `apfs-size` on that directory |
+| Go build cache | `go env GOCACHE`, then size that directory |
 | OrbStack | Check virtual disk use in the app and the Linux guest separately |
 | npm and pnpm | `npm config get cache`, `pnpm store path`, then size each directory |
 | Pending app or system updates | `softwareupdate --list --no-scan`, `tmutil listlocalsnapshots /`, and the APFS snapshot list |
@@ -236,48 +220,10 @@ tree, and drill a restore before deleting; `check` holds an exclusive lock, so
 list with `--no-lock`. Check the actual object store and local refs
 before assuming a Git remote or restic snapshot contains every branch.
 
-`scripts/restic-freshness.py` is a check-only freshness verifier: `status` reads
-the last recorded state, `verify` validates the JSON config
-(`~/.config/public-dotfiles/restic-freshness.json`: `repository`, `env`,
-`max_age_hours`, optional `check_subset`, `remote_df`, `preflight` argv), and
-`tick` runs `restic snapshots --json --no-lock`, an optional
-`restic check --read-data-subset=...` and a remote `df`. It only ever invokes
-`snapshots` and `check` (never backup, forget, prune or unlock), passes an
-allowlisted environment, records state atomically under `~/.local/state`, and
-redacts stderr unless `--show-stderr`. Use `--json` for typed problems.
-
-## Per-service SSH identity and remote attach
-
-`scripts/ssh-identity.py add SERVICE HOST [--user U] [--hostname H] [--dry-run]`
-creates one ed25519 key (`~/.ssh/id_ed25519_SERVICE_HOST`, no passphrase captured,
-key material never printed) and appends a managed block to `~/.ssh/config`:
-
-```
-# BEGIN public-dotfiles ssh-identity SERVICE-HOST
-Host SERVICE-HOST
-  HostName HOST
-  IdentityFile ~/.ssh/id_ed25519_SERVICE_HOST
-  IdentitiesOnly yes
-  AddKeysToAgent yes
-# END public-dotfiles ssh-identity SERVICE-HOST
-```
-
-An existing key pair is reused, never overwritten (a private key without `.pub` is
-refused). A managed block that differs from the desired one, or an unmanaged
-`Host SERVICE-HOST` entry, is refused with exit 2; rerunning with identical
-arguments is a no-op. `remove SERVICE HOST` deletes only that managed block and
-keeps the key unless `--delete-key`. Tests use a temporary `HOME` only.
-
-`scripts/remote-attach.py [--check "CMD ARGS"] [--timeout SEC] -- ATTACH...` is the
-interactive-only attach contract: refuse without a TTY, run the credential check
-(ticket or agent, exit 0 = valid) under the timeout, then `exec` the attach command.
-Only the check is time-limited; the attach session is not wrapped.
-
 ## SSH transport
 
-Two key kinds, by who is at the keyboard. `ssh-identity.py` keys (above) are for
-interactive per-service logins: they join the agent. Scheduled and agent-run jobs
-use a `*_unattended` key as below, which `ssh-identity.py` does not create.
+Two key kinds, by who is at the keyboard. Interactive per-service keys join the
+agent. Scheduled and agent-run jobs use a `*_unattended` key as below.
 
 An unattended job must not depend on something an interactive session provides:
 a per-session agent socket (it disappears with its owner and `ssh` silently
@@ -350,49 +296,13 @@ to bootstrap another profile.
 `task check` is the only verification surface. Plan and doctor are read-only;
 they answer generation-change and live-drift questions respectively.
 
-## Shell startup profiler
-
-`scripts/shell-startup-probe.py` is a manual, stdlib-only profiler; nothing
-schedules it. `capture -n 5` starts zsh as a login interactive shell with a
-temporary HOME, ZDOTDIR and XDG_* directories. Probe files timestamp `.zshenv`,
-`.zprofile` and `.zshrc` (sourced from `--source`, default `$ZDOTDIR` or the
-home directory) and the first prompt, giving four segments: `env`, `profile`,
-`rc` and `prompt` (end of rc to first prompt). `--keep-home` gives the shell the
-real HOME for configuration that needs it. Run it from a terminal, for example
-`python3 scripts/shell-startup-probe.py capture`.
-
-Samples append to `$XDG_STATE_HOME/shell-startup-probe/samples.jsonl` (override
-the directory with `SHELL_STARTUP_PROBE_STATE`), capped at 720 records and
-replaced atomically under a lock. A record holds `time`, `load_before`,
-`load_after`, `segments` (ms per segment, null when a marker is missing),
-`total_ms` and `complete`; environment values are never stored. `summary`
-prints median, min and max per segment.
-
-`baseline save` stores the medians of the latest samples in `baseline.json`;
-`baseline check` and `capture` then classify a run, first match wins:
-
-| Verdict | Meaning |
-| --- | --- |
-| `incomplete` | a marker is missing or the shell timed out |
-| `load-confounded` | 1-minute load above `--max-load` (default 4) before or after |
-| `baseline-unset` | no baseline saved yet |
-| `regression` | median total exceeds the baseline by more than `--threshold` percent (default 25) |
-| `within-baseline` | otherwise |
-
-Baselines are machine-specific. Re-capture one after an intentional config
-change. `scripts/test-shell-startup-probe.py` exercises every verdict on a
-synthetic fixture.
-
-## Home audit and evidence snippets
+## Home audit
 
 - `scripts/verify-home-drift.sh` (run by `task doctor`) recurses below directory
   links: a broken nested link fails; files that exist live but are neither
   tracked nor ignored are listed as `untracked in owned directory`, and ignored
   ones as `ignored in owned directory` (report only: a new Mac will not have them,
   so whatever needs one must create it).
-- `scripts/render-snippet.py` renders a titled monospace snippet to PNG with line
-  highlights, wrapping and CJK fallback. It needs Pillow
-  (`uv run --with pillow scripts/render-snippet.py in.txt out.png --highlight 2,4-5`).
 - `brew uninstall` revokes that formula's trust entry, so a later reinstall
   refusal is not evidence of broken trust.
 - `.upstream/` drafts live only on the machine that wrote them; hand them over

@@ -114,18 +114,6 @@ edit to see the descriptions the installed release actually loads.
 - An idle Claude pane can show an auto-generated prompt suggestion. Confirm
   it came from the user before treating captured text as an instruction.
 
-## Codex usage report
-
-`python3 scripts/codex-usage-report.py [--sessions PATH] [--since 7d|24h|DATE]
-[--top N] [--format table|json]` aggregates `~/.codex/sessions/**/*.jsonl` per
-session, day, project (`cwd`) and tool. It reads only `session_meta`,
-`turn_context`, tool names from `response_item`, `task_complete` and
-`token_count`; message text and tool arguments never reach the output. Tokens
-(input, cached, output, reasoning, total) are the sum of `last_token_usage`
-deltas, never of cumulative totals, so repeated updates are not double-counted.
-Malformed lines and missing fields are skipped. Session ids and `cwd` paths are
-printed, so review `--format json` before sharing it.
-
 ## What stays private
 
 Keep these in `private-config` or as live runtime state:
@@ -161,19 +149,3 @@ Run this gate after changing Codex config policy:
 ```bash
 task check
 ```
-
-## Read-only command guard and heartbeats
-
-`scripts/readonly-command-guard.py` answers whether an argv is read-only: exit 0
-allowed, 2 blocked with a reason. It is a conservative token-level policy check,
-not a shell parser or a sandbox. Unknown commands are blocked unless allowlisted,
-shell composition and redirection tokens are blocked, and write flags such as
-`find -delete` or `sed -i` are denied. Point `--config` (or
-`READONLY_GUARD_CONFIG`) at a JSON allowlist to replace the small default; keep
-it narrow and review additions. `--self-test` runs from `task check`.
-
-Resident daemons that cannot run under `agent-job` write
-`~/.local/state/<task>/heartbeat.json` (`at`, `ok`, `interval_secs`, `note`).
-`scripts/heartbeat-monitor.py` reports FRESH, STALE (older than three
-intervals, 7200 s without one) or BAD, exiting 0 healthy, 1 stale or bad, 2
-missing or invalid. Scheduled jobs use `agent-job` records instead.

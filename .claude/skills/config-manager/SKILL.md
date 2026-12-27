@@ -52,5 +52,5 @@ and rules come from this repo; settings the app writes stay out of store.
 
 ## Storage
 
-Size by apparent versus private bytes (`df` delta or `apfs-size`, never `du`).
+Size by apparent versus private bytes (`df` delta, never `du`).
 Delete only after naming the owner of the path.

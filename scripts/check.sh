@@ -37,21 +37,12 @@ check_python="$(nix_cmd eval --raw --impure --expr '(builtins.getFlake (toString
 python3 scripts/verify-generated-links.py "$generation" \
   --map "/Users/example/public-dotfiles=$repo_root"
 python3 scripts/test-agent-guard.py
-python3 scripts/test-codex-usage-report.py
-python3 scripts/readonly-command-guard.py --self-test >/dev/null
-python3 scripts/heartbeat-monitor.py --self-test >/dev/null
 python3 scripts/test-agent-status.py
 python3 scripts/test-agent-handoff.py
 PATH="$generation/home-path/bin:$PATH" python3 scripts/test-agent-pending.py
 python3 scripts/test-claude-shape.py
-python3 scripts/test-shell-startup-probe.py
-python3 scripts/test-apfs-size.py
 python3 scripts/test-lulu-firewall.py
 python3 scripts/test-workstation-pressure.py
-python3 scripts/test-restic-freshness.py
-python3 scripts/test-health-snapshot.py
-python3 scripts/test-ssh-identity.py >/dev/null
-python3 scripts/test-render-snippet.py >/dev/null
 python3 scripts/test-home-drift-nested.py >/dev/null
 python3 scripts/test-verify-home-drift.py
 python3 scripts/test-rex-resume-hook.py
@@ -62,9 +53,6 @@ python3 scripts/test-source-app.py
 python3 scripts/test-public-control.py "$generation"
 python3 scripts/test-check-guards.py
 python3 scripts/test-gitleaks-hook.py
-python3 scripts/test-paste-bundle.py
-python3 scripts/test-skill-sync.py
-python3 scripts/test-downstream-overlay.py
 python3 scripts/test-live-manifest.py
 "$check_python" scripts/test-activation-guards.py "$generation"
 PATH="$generation/home-path/bin:$PATH" zsh -f scripts/test-zsh-startup.zsh

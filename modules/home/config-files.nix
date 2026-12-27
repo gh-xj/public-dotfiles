@@ -13,19 +13,9 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = lib.optionals pkgs.stdenv.isDarwin [
       (pkgs.writeShellApplication {
-        name = "apfs-size";
-        runtimeInputs = [ pkgs.python3 ];
-        text = ''exec python3 ${../../scripts/apfs-size.py} "$@"'';
-      })
-      (pkgs.writeShellApplication {
         name = "workstation-pressure";
         runtimeInputs = [ pkgs.python3 ];
         text = ''exec python3 ${../../scripts/workstation-pressure.py} "$@"'';
-      })
-      (pkgs.writeShellApplication {
-        name = "health-snapshot";
-        runtimeInputs = [ pkgs.python3 ];
-        text = ''exec python3 ${../../scripts/health-snapshot.py} "$@"'';
       })
       (pkgs.writeShellApplication {
         name = "lulu-firewall";

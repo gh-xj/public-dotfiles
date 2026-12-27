@@ -50,7 +50,6 @@
 
     checks = forAllSystems (system: {
       example-home = exampleHomes.${system}.activationPackage;
-      gopls-shared = import ./packages/test-gopls-shared.nix (pkgsFor system);
     });
   };
 }
