@@ -162,8 +162,27 @@ def should_wrap(args, env=None, interactive=None):
     return not (args and not args[0].startswith("-") and args[0] in SUBCOMMANDS)
 
 
+def declared_path(env):
+    """PATH as .zshenv declares it, or "" when zsh cannot say."""
+    clean = {key: env[key] for key in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME") if key in env}
+    try:
+        done = subprocess.run(["/bin/zsh", "-c", "print -rn -- $PATH"], env=clean, capture_output=True,
+                              text=True, timeout=5)
+    except Exception as error:
+        debug(f"path error: {error}")
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
 def claude_environment():
     env = os.environ.copy()
+    # Rex resumes a session from its server's own PATH (system directories only), and Claude Code hands
+    # that PATH to every agent shell, over what .zshenv sets.
+    current = env.get("PATH", "")
+    if current and "/profiles/home-manager/home-path/bin" not in current:
+        declared = declared_path(env)
+        if declared:
+            env["PATH"] = ":".join(dict.fromkeys([*declared.split(":"), *filter(None, current.split(":"))]))
     if env.get("TERM_PROGRAM", "").lower() == "rex":
         env.setdefault("CLAUDE_CODE_FORCE_TERMINAL_IMAGES", "1")
         env.setdefault("CLAUDE_CODE_NO_FLICKER", "1")

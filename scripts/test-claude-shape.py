@@ -35,6 +35,24 @@ class ShouldWrap(unittest.TestCase):
         self.assertTrue(shape.should_wrap(["--resume", "mcp"], REX, True))
 
 
+class Environment(unittest.TestCase):
+    PROFILE = "/h/.local/state/nix/profiles/home-manager/home-path/bin"
+
+    def path(self, current, declared):
+        with mock.patch.dict(os.environ, {"PATH": current}), mock.patch.object(shape, "declared_path", return_value=declared):
+            return shape.claude_environment()["PATH"]
+
+    def test_bare_path_gets_the_declared_one_first(self):
+        self.assertEqual(self.path("/rex:/usr/bin", f"{self.PROFILE}:/usr/bin"), f"{self.PROFILE}:/usr/bin:/rex")
+
+    def test_a_full_path_is_left_alone(self):
+        full = f"/project/bin:{self.PROFILE}:/usr/bin"
+        self.assertEqual(self.path(full, "/other"), full)
+
+    def test_a_silent_zsh_changes_nothing(self):
+        self.assertEqual(self.path("/usr/bin", ""), "/usr/bin")
+
+
 class RetiredModels(unittest.TestCase):
     SID = "0c74642e-622f-4949-86bd-2f2febee820d"
 
