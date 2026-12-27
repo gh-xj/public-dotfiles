@@ -23,7 +23,6 @@ let plugins = import ./zsh-plugins.nix pkgs; in [
   pkgs.ripgrep
   pkgs.starship
   pkgs.tealdeer
-  pkgs.trash-cli
   (pkgs.callPackage ./yazi.nix { })
   pkgs."yq-go"
   pkgs.zoxide
@@ -33,4 +32,4 @@ let plugins = import ./zsh-plugins.nix pkgs; in [
   pkgs."zsh-fzf-tab"
   pkgs."zsh-syntax-highlighting"
   plugins.viMode
-]
+] ++ pkgs.lib.optional pkgs.stdenv.isLinux pkgs.trash-cli # macOS: /usr/bin/trash fills the Finder Trash
