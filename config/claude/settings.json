@@ -114,6 +114,16 @@
         ]
       },
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.local/bin/agent-guard\" after-commit",
+            "timeout": 30
+          }
+        ]
+      },
+      {
         "matcher": "CronCreate|CronDelete|ScheduleWakeup",
         "hooks": [
           {

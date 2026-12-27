@@ -10,6 +10,10 @@ Subcommands (hooks pass the hook JSON on stdin):
   post-edit  PostToolUse hook. Records every edited path in a per-session
              ledger, then runs <repo>/tools/agent-post-edit <path> when that
              repo provides one. A failing check exits 2 so the agent sees it.
+  after-commit  PostToolUse hook on shell tools. After a `git commit` in a repo
+             listed in <rules>/after-commit.json ({"repos": [...], "run": [...]}),
+             runs `run <repo>` and hands any output to the agent. Only a
+             reminder: always exits 0, and logs each checked commit once.
   prompt     UserPromptSubmit hook. Prints the body of every rule file in
              $AGENT_GUARD_RULES (default ~/.config/agent-guard/rules) whose
              first line `match: <regex>` matches the prompt.
@@ -114,6 +118,46 @@ def post_edit():
     if failures:
         print("agent-guard: repo check failed; fix before continuing.\n" + "\n\n".join(failures), file=sys.stderr)
         return 2
+    return 0
+
+
+def after_commit():
+    try:
+        hook = read_hook()
+        command = str((hook.get("tool_input") or {}).get("command") or "")
+        if "commit" not in command:
+            return 0
+        conf = json.loads((RULES / "after-commit.json").read_text())
+        repos = {os.path.realpath(os.path.expanduser(r)) for r in conf["repos"]}
+        cwd = hook.get("cwd") or os.getcwd()
+        # The commit may have happened elsewhere than cwd: `cd repo && ...`, `git -C repo ...`.
+        named = [a or b or c for a, b, c in re.findall(r"""(?:\bcd|\s-C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))""", command)]
+        log = STATE / "after-commit.log"
+        seen = log.read_text() if log.exists() else ""
+        notes = []
+        for d in [cwd, *(os.path.join(cwd, os.path.expandvars(os.path.expanduser(n))) for n in named)]:
+            root = repo_root(os.path.join(d, "any"))  # repo_root takes a file path
+            if not root or os.path.realpath(root) not in repos:
+                continue
+            head = git_out(root, "log", "-1", "--format=%H %ct").split()
+            # A head older than this is not what this call committed.
+            if len(head) != 2 or head[0] in seen or time.time() - int(head[1]) > 300:
+                continue
+            r = subprocess.run([*(os.path.expanduser(a) for a in conf["run"]), root],
+                               capture_output=True, text=True, timeout=20)
+            out = r.stdout.strip()
+            row = f"{int(time.time())}\t{root}\t{head[0]}\t{'error' if r.returncode else 'reminded' if out else 'quiet'}\n"
+            STATE.mkdir(parents=True, exist_ok=True)
+            with open(log, "a") as f:
+                f.write(row)
+            seen += row
+            if out:
+                notes.append(out)
+        if notes:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                     "additionalContext": "\n".join(notes)}}))
+    except Exception:
+        pass  # a reminder must never get in the way of a commit
     return 0
 
 
@@ -442,6 +486,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("post-edit")
     sub.add_parser("pre-tool")
+    sub.add_parser("after-commit")
     sub.add_parser("prompt")
     sub.add_parser("session-start")
     s = sub.add_parser("ship")
@@ -450,6 +495,7 @@ def main():
     s.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     return {"post-edit": post_edit, "pre-tool": pre_tool, "prompt": prompt,
+            "after-commit": after_commit,
             "session-start": session_start}.get(args.cmd, lambda: ship(args))()
 
 

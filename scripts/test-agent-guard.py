@@ -218,3 +218,24 @@ with tempfile.TemporaryDirectory(prefix="agent-guard-") as tmp:
     line = guard.jobs_line(home)
     assert "good" not in line and "slow failed (timeout after 1s)" in line, line
     print("agent-job records round-trip through doctor's reader and the session-start hook")
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp).resolve()
+    watched, rules, state = root / "watched", root / "rules", root / "state"
+    watched.mkdir(), rules.mkdir()
+    for argv in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]):
+        subprocess.run(["git", "-C", str(watched), *argv], check=True)
+    (rules / "after-commit.json").write_text(json.dumps({"repos": [str(watched)], "run": ["/bin/echo", "noted"]}))
+    env = {**os.environ, "AGENT_GUARD_RULES": str(rules), "XDG_STATE_HOME": str(state)}
+
+    def after(command, cwd=root):
+        r = subprocess.run([sys.executable, str(repo / "scripts/agent-guard.py"), "after-commit"], env=env, text=True,
+                           capture_output=True, input=json.dumps({"cwd": str(cwd), "tool_input": {"command": command}}))
+        assert r.returncode == 0, r
+        return r.stdout
+
+    assert after("git status", watched) == "" and after("git commit -m x") == ""
+    assert f"noted {watched}" in after(f"git -C {watched} commit -m x")
+    assert after("git commit -m x", watched) == "", "one commit is reported once"
+    assert (state / "agent-guard/after-commit.log").read_text().count("reminded") == 1
+    print("agent-guard after-commit reminds once per commit, only in listed repos")
