@@ -1,0 +1,2 @@
+# YouTube needs a JavaScript runtime; yt-dlp only tries deno unless told. Node comes from mise.
+--js-runtimes node

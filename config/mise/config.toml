@@ -20,4 +20,5 @@ uv = "0.11.15"
 # wx-cli: npm stalled at 0.3.0 after the original repo was DMCA-blocked; build the public 0.6.3 snapshot pinned by commit.
 "cargo:https://github.com/jackwener/wx-cli-again" = "rev:077a54cbfe679bda963cd038d8440422907fc797"
 "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "2.16.0"
-"pipx:yt-dlp" = "2026.8.19"
+# extras = default adds yt-dlp-ejs at the version this yt-dlp release pins.
+"pipx:yt-dlp" = { version = "2026.12.12", extras = "default" }

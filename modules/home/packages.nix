@@ -32,6 +32,7 @@ in
     '');
     xdg.configFile."mise/config.toml" = publicDotfilesDelivery.mkRepoFile "config/mise/config.toml";
     xdg.configFile."mise/mise.lock" = publicDotfilesDelivery.mkRepoFile "config/mise/mise.lock";
+    xdg.configFile."yt-dlp/config" = publicDotfilesDelivery.mkRepoFile "config/yt-dlp/config";
     # A plain `brew upgrade` must not replace apps that update themselves (a terminal
     # with live sessions, for one). `--greedy` or naming the cask still upgrades them.
     xdg.configFile."homebrew/brew.env" = lib.mkIf pkgs.stdenv.isDarwin {
