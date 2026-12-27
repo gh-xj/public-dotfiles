@@ -38,7 +38,7 @@ def drive(command, env, steps):
         os.execve(command[0], command, env)
     screen = ""
     for expected, keys in [*steps, (None, "")]:
-        deadline = time.time() + 20
+        deadline = time.time() + 8
         while expected is None or expected not in screen:
             assert time.time() < deadline, f"never saw {expected!r} in {screen!r}"
             if not select.select([terminal], [], [], 1)[0]:
@@ -64,6 +64,14 @@ assert typed("d12\x7f\n", many)[1] == ["i1"], "backspace edits the number"
 state, _ = typed("d12", many)
 assert pending.press(state, "\n", many[3:])[1] == "i12", "the choice follows the item, not its position"
 few = many[:9]
+body = "\n".join(["head", *("字" * 30 for _ in range(20))])  # each of the 20 lines takes two rows of 40 columns
+screen, page = pending.paged(body, "keys", 0, (40, 12))
+assert screen.startswith("head") and screen.endswith("keys") and "第 1/" in screen and page == 0, screen
+assert len(screen.split("\n")) <= 11 and all(len(row.encode("gbk")) <= 40 for row in screen.split("\n")), "it fits"
+pages = int(re.search(r"第 1/([0-9]+) 页", screen)[1])
+every = [pending.paged(body, "keys", n, (40, 12))[0].split("\n")[:-2] for n in range(pages)]
+assert sum(every, []) == pending.fold(body, 40), "the pages together are the whole list"
+assert pending.paged(body, "keys", 99, (40, 12))[1] == pages - 1 and pending.paged("a", "keys", 3, (40, 12)) == ("a\nkeys", 0)
 assert typed("3", few)[1] == ["i3"] and not typed("d3", few)[1] and typed("d3\n", few)[1] == ["i3"]
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp)
@@ -307,6 +315,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # The layer itself: unfold the rest, strike one item (Enter confirms), and it closes when nothing is left.
     work(other, "answer", "W-0002", "ok")
     ui = [sys.executable, "-I", str(script), "ui"]
+    small = {**env, "LINES": "8", "COLUMNS": "60"}
+    assert drive(ui, small, [("[1] pay it by phone", " "), ("第 2/", "b"), ("[1] pay it by phone", "q")]) == 0
     assert drive(ui, env, [("另有 1 条", "a"), ("只看快到期的", "2"), ("没有记下窗口", "d1"), ("划掉 [1] pay it by phone", "\r"),
                            ("等你处理 1 项", "o1"), ("没有链接", "d1\r")]) == 0
     assert not cards() and "blocked_on" not in show(hub, "W-0002") and "blocked_on" not in show(hub, "W-0001")

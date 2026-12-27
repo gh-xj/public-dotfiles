@@ -36,6 +36,7 @@ import tempfile
 import termios
 import time
 import tty
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -419,7 +420,8 @@ def file_in_work(todo, why, url, deadline, ref, store):
             if item["status"] in FINISHED:
                 raise RuntimeError(f"{ref} is already {item['status']}")
             if item.get("ask") and item["ask"] != ask:
-                print(f"{ref} 原来等的是（现在换掉）: {clean(item['ask'])}", file=sys.stderr)
+                print(f"{ref} 原来等的是下面这句，现在换掉了；它写得更细就用 work ask 写回去: {clean(item['ask'])}",
+                      file=sys.stderr)
             item = write_item("ask", item["id"], ask, "--to", OWNER)
             if fields:
                 item = write_item("set", item["id"], *fields)
@@ -511,7 +513,10 @@ def due(deadline):
 def render(listed, rest=(), unread=()):
     if not (listed or rest or unread):
         return "没有等你处理的事。"
-    lines = [f"等你处理 {len(listed)} 项", ""]
+    lines = [f"等你处理 {len(listed)} 项"]
+    if rest:
+        lines.append(f"另有 {len(rest)} 条，其中 {sum(days_left(i['deadline']) is None for i in rest)} 条没写期限")
+    lines += [*(clean(line) for line in unread), ""]
     for number, item in enumerate(listed, 1):
         lines.append(f"[{number}] {clean(item['todo'])}")
         if item["where"]:
@@ -529,10 +534,36 @@ def render(listed, rest=(), unread=()):
             left = "不过期" if kept else f"剩余: {max(0, item['expires'] - time.time()) / 3600:.0f} 小时"
             lines.append(f"    {left}  id={item['id']}" + (f"  {item['work']['id']}" if item.get("work") else ""))
         lines.append("")
-    if rest:
-        lines.append(f"另有 {len(rest)} 条，其中 {sum(days_left(i['deadline']) is None for i in rest)} 条没写期限")
-    lines += [clean(line) for line in unread]
     return "\n".join(lines)
+
+
+def fold(text, columns):
+    """The rows a terminal of this width shows."""
+    rows = []
+    for line in text.split("\n"):
+        row, width = "", 0
+        for c in line:
+            wide = 2 if unicodedata.east_asian_width(c) in "WF" else 1
+            if width + wide > columns:
+                rows.append(row)
+                row, width = "", 0
+            row, width = row + c, width + wide
+        rows.append(row)
+    return rows
+
+
+def paged(body, foot, page, size):
+    """(one screenful that keeps `foot` in sight, the page shown): a long list opens at its top."""
+    columns, height = size
+    rows, below = fold(body, columns), fold(foot, columns)
+    if len(rows) + len(below) < height:
+        return "\n".join(rows + below), 0
+    turn = "空格=下一页  b=上一页  第 {}/{} 页"
+    room = max(1, height - 1 - len(below) - len(fold(turn, columns)))
+    pages = -(-len(rows) // room)
+    page = max(0, min(page, pages - 1))
+    shown = rows[page * room:(page + 1) * room]
+    return "\n".join(shown + fold(turn.format(page + 1, pages), columns) + below), page
 
 
 def read_key(timeout):
@@ -582,7 +613,7 @@ def prompt(state, listed):
 def ui(client, raised_by=""):
     saved = termios.tcgetattr(sys.stdin)
     tty.setcbreak(sys.stdin)
-    shown, state, had_items, everything, note = None, IDLE, False, False, ""
+    shown, state, had_items, everything, note, page = None, IDLE, False, False, "", 0
     found, unread, read_at, read_for = [], [], 0, None
     try:
         while True:
@@ -599,10 +630,11 @@ def ui(client, raised_by=""):
                 hint = "数字+回车=跳过去  o 数字+回车=打开链接  d 数字+回车=划掉  q=关闭"
             if rest or everything:
                 hint += "  a=" + ("只看快到期的" if everything else "全部列出")
-            screen = render(listed, rest, problems) + ("\n" + hint if had_items else "\n按任意键关闭")
+            foot = hint if had_items else "按任意键关闭"
             asked = prompt(state, listed) or note
             if asked:
-                screen += "\n" + asked
+                foot += "\n" + asked
+            screen, page = paged(render(listed, rest, problems), foot, page, shutil.get_terminal_size())
             if screen != shown:
                 print("\033[H\033[2J" + screen, flush=True)
                 shown = screen
@@ -612,8 +644,11 @@ def ui(client, raised_by=""):
             note = ""
             if not had_items or key_pressed == "q" or (key_pressed == "\033" and state == IDLE):
                 return
+            if key_pressed in (" ", "b"):
+                page += 1 if key_pressed == " " else -1
+                continue
             if key_pressed == "a" and state == IDLE:
-                everything = not everything
+                everything, page = not everything, 0
                 continue
             verb = state["verb"]
             state, chosen = press(state, key_pressed, listed)
