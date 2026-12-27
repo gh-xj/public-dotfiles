@@ -262,7 +262,10 @@ def find(ref, store=""):
 
 
 def tally():
-    """What the last full read saw: {"at": time, "stores": {path: [[id, deadline], ...]}}."""
+    """What the last full read saw: {"at": time, "stores": {path: [[id, deadline], ...]}, "read": {path: name}}.
+
+    "read" holds every store this machine has ever read.
+    """
     try:
         return json.loads((root() / "tally").read_text())
     except (OSError, ValueError):
@@ -275,20 +278,30 @@ def clock(at):
 
 
 def waiting():
-    """(work items that wait for the owner, as cards; one line for each store that could not be read)."""
+    """(work items that wait for the owner, as cards; a line per store that could not be read; stores not kept here)."""
     before = tally()
-    known = sum(map(len, before["stores"].values()))
+    read = dict(before.get("read") or {})
     if not hub():
-        return [], [f"开关文件 {SWITCH} 不见了，各库的单都没列出，{clock(before['at'])} 时有 {known} 条"] if before["at"] else []
+        known = sum(map(len, before["stores"].values()))
+        return [], [f"开关文件 {SWITCH} 不见了，各库的单都没列出，{clock(before['at'])} 时有 {known} 条"] if before["at"] else [], []
+    unread = []
     try:
         named = stores()
-    except RuntimeError as error:
-        return [], [f"待办登记表读不到，{clock(before['at'])} 时有 {known} 条: {error}"]
+        read = {path: name for path, name in named.items() if path in read}
+    except RuntimeError as error:  # it opens every store, so one stuck file is enough
+        what = f"只读了以前读到过的 {len(read)} 个库" if read else "也从没读到过，不知道有几条"
+        named, unread = dict(read), [f"待办登记表读不到，{what}: {str(error)[:120]}"]
+        if not read:
+            return [], unread, []
+    away = [path for path in named if path not in read and not (Path(path) / "config.yaml").exists()]
+    away = [named.pop(path) for path in away]
     with ThreadPoolExecutor(8) as pool:
         answers = list(pool.map(lambda path: work("--store", path, "ls", "--where", "blocked_on~" + OWNER), named))
-    found, unread, seen = [], [], {}
+    found, seen = [], {}
     for (path, name), (answer, error) in zip(named.items(), answers):
         listed = answer["items"] if answer else []
+        if answer:
+            read[path] = name
         seen[path] = [[item["id"], item.get("deadline")] for item in listed]
         for item in listed:
             links = [link for link in item.get("links") or [] if link.startswith(("http://", "https://"))]
@@ -301,9 +314,10 @@ def waiting():
             lost = [old for old in before["stores"].get(path, []) if answer is None or old[0] in broken]
             seen[path] += lost
             numbers = "、".join(broken or [old[0] for old in lost])
-            unread.append(f"{name or path} 读不到 {numbers}: {error[:120]}")
-    write("tally", {"at": time.time(), "stores": seen})
-    return found, unread
+            what = f"读不到 {numbers}" if path in read else "读不到，也从没读到过，不知道有几条"
+            unread.append(f"{name or path} {what}: {error[:120]}")
+    write("tally", {"at": time.time(), "stores": seen, "read": read})
+    return found, unread, away
 
 
 def answer(card, note, actor=""):
@@ -330,7 +344,7 @@ def strike(card, note, actor="", outcome="marked done"):
 
 def check():
     cards = items()  # before the stores, so an item filed meanwhile is not taken for one that stopped waiting
-    found, unread = waiting()
+    found, unread, _ = waiting()
     open_keys = {key(item) for item in found}
     failed = len(unread)
     for card in cards:
@@ -521,13 +535,14 @@ def due(deadline):
     return f"期限: {deadline} " + (f"过期 {-left} 天" if left < 0 else f"还有 {left} 天" if left else "今天")
 
 
-def render(listed, rest=(), unread=()):
+def render(listed, rest=(), unread=(), away=()):
+    note = [f"这台没有 {clean('、'.join(away))}，它们的单要到有的那台看"] if away else []
     if not (listed or rest or unread):
-        return "没有等你处理的事。"
+        return "\n".join(["没有等你处理的事。", *note])
     lines = [f"等你处理 {len(listed)} 项"]
     if rest:
         lines.append(f"另有 {len(rest)} 条，其中 {sum(days_left(i['deadline']) is None for i in rest)} 条没写期限")
-    lines += [*(clean(line) for line in unread), ""]
+    lines += [*(clean(line) for line in unread), *note, ""]
     for number, item in enumerate(listed, 1):
         lines.append(f"[{number}] {clean(item['todo'])}")
         if item["where"]:
@@ -632,12 +647,12 @@ def ui(client, raised_by=""):
     saved = termios.tcgetattr(sys.stdin)
     tty.setcbreak(sys.stdin)
     shown, state, had_items, everything, note, page = None, IDLE, False, False, "", 0
-    found, unread, read_at, read_for = [], [], 0, None
+    found, unread, away, read_at, read_for = [], [], [], 0, None
     try:
         while True:
             cards = items()
             if time.time() - read_at > REREAD_SECONDS or read_for != [card["id"] for card in cards]:
-                (found, unread), read_at, read_for = waiting(), time.time(), [card["id"] for card in cards]
+                (found, unread, away), read_at, read_for = waiting(), time.time(), [card["id"] for card in cards]
             listed, rest = board(cards, found, everything, raised_by)
             problems = [] if raised_by else unread
             if had_items and not (listed or rest or problems):
@@ -652,7 +667,7 @@ def ui(client, raised_by=""):
             asked = prompt(state, listed) or note
             if asked:
                 foot += "\n" + asked
-            screen, page = paged(render(listed, rest, problems), foot, page, shutil.get_terminal_size())
+            screen, page = paged(render(listed, rest, problems, [] if raised_by else away), foot, page, shutil.get_terminal_size())
             if screen != shown:
                 print("\033[H\033[2J" + screen, flush=True)
                 shown = screen
@@ -793,8 +808,8 @@ def main():
         waiting()  # so `count` does not lag until the next check
     elif args.verb == "list":
         cards = items()  # before the stores, as in check
-        found, unread = waiting()
-        print(render(*board(cards, found, args.all), unread))
+        found, unread, away = waiting()
+        print(render(*board(cards, found, args.all), unread, away))
     elif args.verb == "count":
         print(count())
     elif args.verb == "float":

@@ -332,6 +332,40 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [i["id"] for i in shown] == ["me:W-1"] and shown[0]["where"] == "here" and shown[0]["url"] == "u" and not rest
     assert pending.board([card], [todo], raised_by="block:b") == ([], [])
     assert pending.board([card], [todo])[1][0]["id"] == "me:W-1" and pending.board([card], [])[0] == [card]
+    # A store this machine never had is a note, not a failure; one that was read here before is.
+    config = (hub / "config.yaml").read_text()
+    (hub / "config.yaml").write_text(config + "  elsewhere: ../elsewhere/.work\n")
+    listed = run("list").stdout
+    assert "这台没有 elsewhere，" in listed and "读不到" not in listed and run("check").returncode == 0, listed
+    other.rename(home / "away")
+    listed = run("list").stdout
+    assert "bee 读不到" in listed and "这台没有 elsewhere，" in listed and run("check").returncode, listed
+    (home / "away").rename(other)
+    (hub / "config.yaml").write_text(config)
+    assert run("check").returncode == 0
+    assert sorted(json.loads((home / "pending/tally").read_text())["read"].values()) == ["bee", "me"]
+
+    # One stuck file times out the registry and its own store; the others are still listed, nothing claims zero.
+    work(other, "new", "stuck", "blocked_on=xj", "ask=do stuck", "deadline=" + day(1))
+    work(hub, "new", "fine", "blocked_on=xj", "ask=do fine", "deadline=" + day(1))
+    assert run("check").returncode == 0
+    os.environ.update({name: env[name] for name in ("AGENT_PENDING_DIR", "AGENT_PENDING_STORE")})
+    quick, late = pending.work, lambda *a, **k: (None, "work TimeoutExpired")
+    pending.work = lambda *a, **k: (late if "stores" in a or str(other.resolve()) in a else quick)(*a, **k)
+    listed, unread, _ = pending.waiting()
+    assert [i["todo"] for i in listed] == ["do fine"], listed
+    assert "登记表读不到，只读了以前读到过的 2 个库" in unread[0] and "bee 读不到 W-" in unread[1], unread
+    assert pending.count().startswith("2 ("), pending.count()
+    os.environ["AGENT_PENDING_DIR"] = str(home / "fresh")
+    assert pending.waiting()[1][0].startswith("待办登记表读不到，也从没读到过，不知道有几条") and not pending.tally()["at"]
+    pending.work = lambda *a, **k: (late if str(other.resolve()) in a else quick)(*a, **k)
+    assert pending.waiting()[1] == ["bee 读不到，也从没读到过，不知道有几条: work TimeoutExpired"]
+    pending.work = quick
+    del os.environ["AGENT_PENDING_DIR"], os.environ["AGENT_PENDING_STORE"]
+    work(other, "answer", show(other, "W-0004")["id"], "ok")
+    for item in work(hub, "ls", "-w", "blocked_on=xj")["items"]:
+        work(hub, "answer", item["id"], "ok")
+
     # A lost switch file is reported and the count stays; without a tally it is off, and only this machine counts.
     work(hub, "new", "three", "blocked_on=xj", "ask=do three", "deadline=" + day(1))
     assert run("check").returncode == 0 and run("count").stdout.startswith("1 (")
