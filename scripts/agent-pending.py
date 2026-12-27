@@ -1,22 +1,33 @@
 #!/usr/bin/env python3
-"""Things waiting for a human, listed in one floating Rex layer.
+"""What waits for a human, in one floating Rex layer: `work` items, and panes stuck right now.
 
-Items are small JSON files. Adding one from a Rex pane also pops an unfocused layer over that window with
-what the pane listed (--no-float to skip). An item leaves the list when it is marked done,
-when its done file appears (or the pane that would write it is gone), or when it expires (an item with a url never expires). Every removal is appended
-to history.jsonl, so an expired item can still be found. `check`, run by a launchd job, also drops a
-Gmail draft item once the draft has been sent or deleted (read through gws), and an item waiting for a
-reply once that mail reaches an AgentMail inbox, and an item tied to a work item once that is done or
-cancelled. These checks only read.
+The `work` stores are the only ledger. Every open item whose blocked_on is the owner is read live from
+all registered stores; those due within a week or overdue are listed, the rest is one line. The registry
+is the config.yaml of the store named in ~/.config/public-dotfiles/work-store (or AGENT_PENDING_STORE);
+without that file the list is only what is on this machine.
+
+`add` makes a work item wait for the owner (--id), or files a new one in the store it runs from, and
+pops an unfocused layer over that window (--no-float to skip). `done` answers the item, so it goes back
+to its agent; it never closes it. The small JSON cards here hold what a store cannot: the pane that
+asked, and what `check` watches. A card stands on its own when it is a handoff (--done-file; it goes when
+the file appears or its pane is gone) or a reminder that expires (--ttl-hours). Otherwise it hides behind
+its work item, and only while that item was really read, so nothing leaves the list silently. Every
+removed card is appended to history.jsonl.
+
+`check`, run by a launchd job, answers an item once its Gmail draft was sent or deleted (read through
+gws) or the awaited mail reached an AgentMail inbox, drops cards whose item no longer waits, and writes
+the tally that `count` prints.
 
 The AgentMail key comes from AGENTMAIL_API_KEY or the login Keychain service
 `agent-pending-agentmail`; scope it to that one inbox with only message_read.
 """
 import argparse
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import select
 import shutil
 import subprocess
@@ -32,6 +43,9 @@ import uuid
 
 DEFAULT_TTL_HOURS = 14 * 24
 FINISHED = ("done", "cancelled")
+OWNER = "xj"  # matched inside blocked_on, case ignored
+SOON_DAYS = 7
+REREAD_SECONDS = 60
 
 
 def root():
@@ -40,13 +54,17 @@ def root():
     return path
 
 
-def rex(*args):
+def tool(name):
     # A GUI-launched Rex server has a narrow PATH that may not include the CLI.
-    fallbacks = (str(Path.home() / ".local/bin/rex"), "/opt/homebrew/bin/rex", "/usr/local/bin/rex")
-    binary = (os.getenv("REX_CLI") or shutil.which("rex")
-              or next((path for path in fallbacks if os.access(path, os.X_OK)), "rex"))
+    home = Path.home()
+    fallbacks = (home / ".local/bin", home / ".local/state/nix/profiles/home-manager/home-path/bin",
+                 "/opt/homebrew/bin", "/usr/local/bin")
+    return shutil.which(name) or next((f"{d}/{name}" for d in fallbacks if os.access(f"{d}/{name}", os.X_OK)), name)
+
+
+def rex(*args):
     try:
-        return subprocess.run([binary, *args], capture_output=True, text=True, timeout=10)
+        return subprocess.run([os.getenv("REX_CLI") or tool("rex"), *args], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired) as error:
         return subprocess.CompletedProcess(args, 1, "", str(error))
 
@@ -95,6 +113,7 @@ def remove(path, item, outcome):
 
 
 def items():
+    """The cards on this machine, oldest first."""
     live = []
     for path in root().glob("*.json"):
         try:
@@ -103,7 +122,7 @@ def items():
             continue
         if item.get("done_file") and Path(item["done_file"]).exists():
             remove(path, item, "done")
-        elif not item.get("url") and time.time() >= item["expires"]:
+        elif not (item.get("url") or item.get("work")) and time.time() >= item["expires"]:
             remove(path, item, "expired")
         # Only a handoff (it has a done file) dies with its pane; other items still wait for the human.
         elif item.get("done_file") and item.get("block") and block_gone(item["block"]):
@@ -179,50 +198,161 @@ def replies(wait, since):
         raise RuntimeError(f"AgentMail {type(error).__name__}") from None
 
 
-def work_item(identifier, store):
-    """(status, store path) of a `work` item. Raises if unknown."""
-    command = ["work", "show", identifier, "--json", *(["--store", store] if store else [])]
+def work(*args, actor=""):
+    """(answer, error) of one `work` call. A store with a broken item file gives both."""
+    actor = actor or os.getenv("WORK_ACTOR") or "agent-pending"
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=30)
-        if done.returncode:
-            raise RuntimeError(f"work show {identifier}: {' '.join(done.stderr.split())[:100]}")
-        answer = json.loads(done.stdout)
-        return answer["item"]["status"], answer["store"]
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as error:
-        raise RuntimeError(f"work {type(error).__name__}") from None
+        done = subprocess.run([tool("work"), "--json", "--actor", actor, *args], capture_output=True, text=True, timeout=15)
+        answer = json.loads(done.stdout) if done.stdout.strip() else None
+    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        return None, "work " + type(error).__name__
+    return answer, "" if done.returncode == 0 else " ".join(done.stderr.split()) or "work failed"
+
+
+def hub():
+    """The store that registers the others; "" when this machine has none."""
+    path = os.getenv("AGENT_PENDING_STORE")
+    if path is None:
+        try:
+            path = (Path.home() / ".config/public-dotfiles/work-store").read_text().strip()
+        except FileNotFoundError:
+            path = ""
+    return os.path.expanduser(path)
+
+
+def stores():
+    """{store path: name}. A store registered twice keeps its first name. Raises if unknown."""
+    answer, error = work("--store", hub(), "stores")
+    if error or not answer:
+        raise RuntimeError(error or "work stores failed")
+    named = {}
+    for store in answer["stores"]:
+        named.setdefault(str(Path(store["path"]).resolve()), store["name"])
+    named.setdefault(str(Path(hub()).resolve()), "")
+    return named
+
+
+def key(card):
+    return (card["work"]["store"], card["work"]["id"]) if card.get("work") else None
+
+
+def waits(item):
+    return item["status"] not in FINISHED and OWNER in str(item.get("blocked_on") or "").lower()
+
+
+def find(ref, store=""):
+    """(item, store path) for `W-0001` (in `store`, else the one `work` finds from here) or `name:W-0001`."""
+    where = store or (hub() if ":" in ref else "")
+    answer, error = work(*(["--store", where] if where else []), "show", ref)
+    if error or not answer:
+        raise RuntimeError(f"{ref}: {error[:200]}")
+    return answer["item"], str(Path(answer["store"]).resolve())
+
+
+def tally():
+    """What the last full read saw: {"at": time, "stores": {path: [[id, deadline], ...]}}."""
+    try:
+        return json.loads((root() / "tally").read_text())
+    except (OSError, ValueError):
+        return {"at": 0, "stores": {}}
+
+
+def clock(at):
+    then = datetime.fromtimestamp(at)
+    return then.strftime("%H:%M" if then.date() == date.today() else "%m-%d %H:%M")
+
+
+def waiting():
+    """(work items that wait for the owner, as cards; one line for each store that could not be read)."""
+    if not hub():
+        return [], []
+    before = tally()
+    try:
+        named = stores()
+    except RuntimeError as error:
+        known = sum(map(len, before["stores"].values()))
+        return [], [f"待办登记表读不到，{clock(before['at'])} 时有 {known} 条: {error}"]
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(lambda path: work("--store", path, "ls", "--where", "blocked_on~" + OWNER), named))
+    found, unread, seen = [], [], {}
+    for (path, name), (answer, error) in zip(named.items(), answers):
+        listed = answer["items"] if answer else []
+        seen[path] = [[item["id"], item.get("deadline")] for item in listed]
+        for item in listed:
+            links = [link for link in item.get("links") or [] if link.startswith(("http://", "https://"))]
+            found.append({"id": f"{name}:{item['id']}".lstrip(":"), "work": {"id": item["id"], "store": path},
+                          "todo": item.get("ask") or item["title"], "title": item["title"], "why": "",
+                          "deadline": item.get("deadline"), "url": links[0] if links else "",
+                          "where": "", "session": None, "window": None})
+        if error:  # name what is missing, and keep counting it
+            broken = re.findall(r"(W-\d+)\.yaml", error)
+            lost = [old for old in before["stores"].get(path, []) if answer is None or old[0] in broken]
+            seen[path] += lost
+            numbers = "、".join(broken or [old[0] for old in lost])
+            unread.append(f"{name or path} 读不到 {numbers}: {error[:120]}")
+    write("tally", {"at": time.time(), "stores": seen})
+    return found, unread
+
+
+def answer(card, note, actor=""):
+    """The owner's step is over: unblock the work item. Fine if it already was. Raises if unknown."""
+    store, identifier = key(card)
+    if waits(find(identifier, store)[0]):
+        error = work("--store", store, "answer", identifier, note, actor=actor)[1]
+        if error:
+            raise RuntimeError(f"{identifier}: {error[:200]}")
+
+
+def strike(card, note, actor="", outcome="marked done"):
+    """Take one step off the list; true if its work item still waits for another card's step."""
+    cards = items()
+    own = [c for c in cards if c["id"] == card["id"]]
+    same = [c for c in cards if key(c) and key(c) == key(card)]
+    more = bool(own) and len(same) > 1
+    if key(card) and not more:
+        answer(card, note, actor)
+    for c in own or same:
+        remove(root() / f"{c['id']}.json", c, outcome)
+    return more
 
 
 def check():
-    failed = 0
-    for item in items():
-        if not (item.get("gmail") or item.get("reply") or item.get("work")):
-            continue
-        path = root() / f"{item['id']}.json"
+    cards = items()  # before the stores, so an item filed meanwhile is not taken for one that stopped waiting
+    found, unread = waiting()
+    open_keys = {key(item) for item in found}
+    failed = len(unread)
+    for card in cards:
+        before, outcome = card.pop("check_error", None), None
         try:
-            if item.get("gmail"):
-                outcome = gmail_outcome(item)
-            elif item.get("work"):
-                status = work_item(item["work"]["id"], item["work"]["store"])[0]
-                outcome = f"work {status}" if status in FINISHED else None
-            else:
-                outcome = "replied" if replies(item["reply"], item["created"]) else None
+            if card.get("gmail"):
+                outcome = gmail_outcome(card)
+            elif card.get("reply"):
+                outcome = "replied" if replies(card["reply"], card["created"]) else None
+            if outcome:
+                strike(card, f"自动检查: {outcome}", outcome=outcome)
+            elif key(card) and key(card) not in open_keys:
+                item = find(card["work"]["id"], card["work"]["store"])[0]
+                if not waits(item):
+                    outcome = "work " + (item["status"] if item["status"] in FINISHED else "answered")
+                    remove(root() / f"{card['id']}.json", card, outcome)
         except RuntimeError as error:
             failed += 1
-            outcome, item["check_error"] = None, str(error)[:120]
-        else:
-            item.pop("check_error", None)
-        if outcome:
-            remove(path, item, outcome)
-        elif path.exists():  # do not resurrect an item marked done during the call
-            save(item)
+            outcome, card["check_error"] = None, str(error)[:120]
+        # do not resurrect a card marked done during the call
+        if not outcome and card.get("check_error") != before and (root() / f"{card['id']}.json").exists():
+            save(card)
     return failed
 
 
-def save(item):
-    fd, name = tempfile.mkstemp(dir=root(), suffix=".tmp")
+def write(name, data):
+    fd, temporary = tempfile.mkstemp(dir=root(), suffix=".tmp")
     with os.fdopen(fd, "w") as handle:
-        json.dump(item, handle, ensure_ascii=False)
-    os.replace(name, root() / f"{item['id']}.json")
+        json.dump(data, handle, ensure_ascii=False)
+    os.replace(temporary, root() / name)
+
+
+def save(item):
+    write(f"{item['id']}.json", item)
 
 
 def add(todo, why="", url="", where="", block="", done_file="", ttl_hours=DEFAULT_TTL_HOURS, gmail=None, reply=None, work=None):
@@ -264,23 +394,100 @@ def reply_wait(inbox, sender, subject):
     return wait
 
 
-def work_wait(identifier, store):
-    """Refuse to list a work item that cannot be watched or is already over."""
+def file_in_work(todo, why, url, deadline, ref, store):
+    """Make a work item wait for the owner, a new one without `ref`: (its name for `done`, card field)."""
+    ask = clean(todo) + (f"（{clean(why)}）" if why else "")
+    fields = ([f"deadline={deadline}"] if deadline else []) + ([f"links+={url}"] if url else [])
+
+    def write_item(*args):
+        written, error = work("--store", path, *args)
+        if error or not written:
+            raise RuntimeError(error or "work failed")
+        return written["item"]
+
     try:
-        status, resolved = work_item(identifier, str(Path(store).expanduser()) if store else "")
+        named = stores() if hub() else {}
+        store = next((path for path, name in named.items() if name and name == store), os.path.expanduser(store))
+        if ref:
+            item, path = find(ref, store)
+            if item["status"] in FINISHED:
+                raise RuntimeError(f"{ref} is already {item['status']}")
+            if item.get("ask") and item["ask"] != ask:
+                print(f"{ref} 原来等的是（现在换掉）: {clean(item['ask'])}", file=sys.stderr)
+            item = write_item("ask", item["id"], ask, "--to", OWNER)
+            if fields:
+                item = write_item("set", item["id"], *fields)
+        else:
+            path = str(Path(store).resolve()) if store else ""
+            if not path:  # the store of the repo this runs in, if it is one the list reads
+                here = work("ls", "--limit", "1")[0]
+                path = str(Path(here["store"]).resolve()) if here else ""
+                path = path if path in named else str(Path(hub()).resolve())
+            title = clean(todo)
+            item = write_item("new", title if len(title) <= 80 else title[:79] + "…", f"blocked_on={OWNER}",
+                              "status=blocked", "ask=" + ask, *fields)
     except RuntimeError as error:
-        raise SystemExit(f"cannot watch {identifier}: {error}")
-    if status in FINISHED:
-        raise SystemExit(f"{identifier} is already {status}")
-    return {"id": identifier, "store": str(Path(resolved).resolve())}
+        raise SystemExit(f"cannot file it in work: {error}")
+    if not deadline:
+        kept = f"沿用单上的 {item['deadline']}" if item.get("deadline") else "没写，只算进「另有」那一行"
+        print(f"期限{kept}。期限写他最晚哪天动手: --deadline YYYY-MM-DD", file=sys.stderr)
+    name = named.get(path)
+    return f"{name}:{item['id']}" if name else "", {"id": item["id"], "store": path}
 
 
-def done(identifier):
-    path = root() / f"{identifier}.json"
-    if path.parent != root() or not path.exists():
-        return False
-    remove(path, json.loads(path.read_text()), "marked done")
-    return True
+def done(identifier, note):
+    if re.fullmatch(r"([\w.-]+:)?W-\d+", identifier):
+        item, store = find(identifier)
+        card = {"id": identifier, "work": {"id": item["id"], "store": store}}
+        if not waits(item) and key(card) not in map(key, items()):
+            raise RuntimeError(f"{identifier} does not wait for {OWNER}")
+    else:
+        card = next((card for card in items() if card["id"] == identifier), None)
+        if not card:
+            raise RuntimeError("no open item " + identifier)
+    if strike(card, note):
+        print(f"{card['work']['id']} 还有另一步在等 {OWNER}，单没解开", file=sys.stderr)
+
+
+def days_left(deadline):
+    try:
+        return (date.fromisoformat(str(deadline)[:10]) - date.today()).days
+    except ValueError:
+        return None
+
+
+def soon(deadline):
+    left = days_left(deadline)
+    return left is not None and left <= SOON_DAYS
+
+
+def board(cards, found, everything=False, raised_by=""):
+    """(what to list, the work items left out). A card gives way only to its own work item in `found`."""
+    by_key = {key(item): dict(item) for item in found}
+    alone, asked = [], set()
+    for card in cards:
+        if raised_by and card.get("raised_by") != raised_by:
+            continue
+        item = by_key.get(key(card))
+        if not item:
+            alone.append(card)
+            continue
+        asked.add(key(card))
+        item.update({field: card[field] for field in ("where", "session", "window", "check_error") if card.get(field)})
+        item["url"] = item["url"] or card["url"]
+    if raised_by:
+        return alone + [by_key[k] for k in by_key if k in asked], []
+    listed = [item for item in by_key.values() if everything or soon(item["deadline"])]
+    listed.sort(key=lambda item: str(item["deadline"] or "9"))
+    return alone + listed, [] if everything else [i for i in by_key.values() if not soon(i["deadline"])]
+
+
+def count():
+    """How many the layer would list, by the last full read; cards are read now."""
+    last = tally() if hub() else {"at": 0, "stores": {}}
+    known = {(path, identifier): deadline for path, listed in last["stores"].items() for identifier, deadline in listed}
+    total = sum(map(soon, known.values())) + sum(key(card) not in known for card in items())
+    return f"{total} ({clock(last['at'])})" if last["at"] else str(total)
 
 
 def clean(text):
@@ -288,12 +495,18 @@ def clean(text):
     return "".join(c if c.isprintable() else " " for c in str(text))
 
 
-def render(listed):
-    if not listed:
+def due(deadline):
+    left = days_left(deadline)
+    if left is None:
+        return "没写期限"
+    return f"期限: {deadline} " + (f"过期 {-left} 天" if left < 0 else f"还有 {left} 天" if left else "今天")
+
+
+def render(listed, rest=(), unread=()):
+    if not (listed or rest or unread):
         return "没有等你处理的事。"
     lines = [f"等你处理 {len(listed)} 项", ""]
     for number, item in enumerate(listed, 1):
-        left = "不过期" if item.get("url") else f"剩余: {max(0, item['expires'] - time.time()) / 3600:.0f} 小时"
         lines.append(f"[{number}] {clean(item['todo'])}")
         if item["where"]:
             lines.append(f"    卡在: {clean(item['where'])}")
@@ -303,8 +516,16 @@ def render(listed):
             lines.append(f"    链接: {clean(item['url'])}")
         if item.get("check_error"):
             lines.append(f"    自动检查失败: {clean(item['check_error'])}")
-        lines.append(f"    {left}  id={item['id']}")
+        if "title" in item:
+            lines.append(f"    {due(item['deadline'])}  {item['id']} {clean(item['title'])}")
+        else:
+            kept = item.get("url") or item.get("work")
+            left = "不过期" if kept else f"剩余: {max(0, item['expires'] - time.time()) / 3600:.0f} 小时"
+            lines.append(f"    {left}  id={item['id']}" + (f"  {item['work']['id']}" if item.get("work") else ""))
         lines.append("")
+    if rest:
+        lines.append(f"另有 {len(rest)} 条，其中 {sum(days_left(i['deadline']) is None for i in rest)} 条没写期限")
+    lines += [clean(line) for line in unread]
     return "\n".join(lines)
 
 
@@ -355,43 +576,64 @@ def prompt(state, listed):
 def ui(client, raised_by=""):
     saved = termios.tcgetattr(sys.stdin)
     tty.setcbreak(sys.stdin)
-    shown, state, had_items = None, IDLE, False
+    shown, state, had_items, everything, note = None, IDLE, False, False, ""
+    found, unread, read_at, read_for = [], [], 0, None
     try:
         while True:
-            listed = [item for item in items() if not raised_by or item.get("raised_by") == raised_by]
-            if had_items and not listed:
+            cards = items()
+            if time.time() - read_at > REREAD_SECONDS or read_for != [card["id"] for card in cards]:
+                (found, unread), read_at, read_for = waiting(), time.time(), [card["id"] for card in cards]
+            listed, rest = board(cards, found, everything, raised_by)
+            problems = [] if raised_by else unread
+            if had_items and not (listed or rest or problems):
                 return  # everything got done: the layer closes with this program
-            had_items = bool(listed)
+            had_items = bool(listed or rest)
             hint = "数字=跳过去  o 数字=打开链接  d 数字=划掉(回车确认)  q=关闭"
             if len(listed) >= 10:
                 hint = "数字+回车=跳过去  o 数字+回车=打开链接  d 数字+回车=划掉  q=关闭"
-            screen = render(listed) + ("\n" + hint if listed else "\n按任意键关闭")
-            asked = prompt(state, listed)
+            if rest or everything:
+                hint += "  a=" + ("只看快到期的" if everything else "全部列出")
+            screen = render(listed, rest, problems) + ("\n" + hint if had_items else "\n按任意键关闭")
+            asked = prompt(state, listed) or note
             if asked:
                 screen += "\n" + asked
             if screen != shown:
                 print("\033[H\033[2J" + screen, flush=True)
                 shown = screen
-            key = read_key(2)
-            if not key:
+            key_pressed = read_key(2)
+            if not key_pressed:
                 continue
-            if not listed or key == "q" or (key == "\033" and state == IDLE):
+            note = ""
+            if not had_items or key_pressed == "q" or (key_pressed == "\033" and state == IDLE):
                 return
+            if key_pressed == "a" and state == IDLE:
+                everything = not everything
+                continue
             verb = state["verb"]
-            state, chosen = press(state, key, listed)
+            state, chosen = press(state, key_pressed, listed)
             item = next((x for x in listed if x["id"] == chosen), None)
             if not item:
                 continue
             if verb == "d":
-                done(item["id"])
+                try:
+                    strike(item, f"{OWNER} 在待办浮窗划掉: 做完了", OWNER)
+                except RuntimeError as error:
+                    note = f"没划掉: {clean(error)}"
+                read_at = 0
             elif verb == "o":
                 if item["url"].startswith(("http://", "https://")):
                     rex("open", item["url"])
+                else:
+                    note = "这条没有链接"
             elif item["session"] and item["window"]:
                 target = ["-C", client] if client else []
-                rex(*target, "do", "session.select", "session_id=" + item["session"],
-                    "window_id=" + item["window"])
-                return
+                moved = rex(*target, "do", "session.select", "session_id=" + item["session"],
+                            "window_id=" + item["window"])
+                if moved.returncode == 0:
+                    return
+                note = "那个窗口已经不在了"
+            else:
+                note = "这条没有记下窗口"
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, saved)
 
@@ -436,21 +678,26 @@ def main():
     a.add_argument("--url", default="", help="where to do it")
     a.add_argument("--where", default="", help="position text; default: where --block is")
     a.add_argument("--block", default=os.getenv("REX_BLOCK", ""), help="pane to jump to (default: this one)")
-    a.add_argument("--done-file", default="", help="the item is done once this file exists")
-    a.add_argument("--ttl-hours", type=float, default=DEFAULT_TTL_HOURS,
-                   help="hours until the item is dropped (default 2 weeks; ignored with --url)")
+    a.add_argument("--id", "--work", dest="ref", default="", metavar="STORE:W-0001",
+                   help="work item that waits for this; without it a new one is filed in this repo's store")
+    a.add_argument("--deadline", default="", metavar="YYYY-MM-DD", help="the last day the human can still do it")
+    a.add_argument("--store", default="", help="store name or path for a bare --id or a new item")
+    a.add_argument("--done-file", default="", help="a pane waits: listed here only, until this file exists")
+    a.add_argument("--ttl-hours", type=float,
+                   help="a reminder: listed here only, dropped after this many hours unless it has a --url")
     a.add_argument("--gmail-draft", default="", help="draft id; the item is done once it is sent or deleted")
     a.add_argument("--gws-config", default="~/.config/gws", help="gws config dir of the draft's account")
     a.add_argument("--reply-from", default="", help="sender; the item is done once their mail arrives")
     a.add_argument("--reply-inbox", default="", help="AgentMail inbox the reply lands in")
     a.add_argument("--reply-subject", default="", help="only a mail whose subject contains this")
-    a.add_argument("--work", default="", help="work item id; the item is done once that is done or cancelled")
-    a.add_argument("--store", default="", help="work store of --work; default: the one `work` finds from here")
     a.add_argument("--no-float", action="store_true", help="list it without popping a layer")
-    sub.add_parser("check", help="drop items whose check says they are done")
-    sub.add_parser("done", help="remove an item").add_argument("id")
-    sub.add_parser("list", help="print the open items")
-    sub.add_parser("count", help="number of open items")
+    sub.add_parser("check", help="settle what resolved on its own and refresh the tally")
+    d = sub.add_parser("done", help="the human did it: answer the work item (never closes it), drop its card")
+    d.add_argument("id", help="what `add` printed: STORE:W-0001 or a card id")
+    d.add_argument("note", nargs="*", help="what was done, stored as the answer")
+    sub.add_parser("list", help="print the list").add_argument("--all", action="store_true",
+                                                               help="also what is not due within a week")
+    sub.add_parser("count", help="how many are listed, by the last check")
     f = sub.add_parser("float", help="open the list in a floating layer")
     f.add_argument("--block", default=os.getenv("REX_BLOCK", ""))
     f.add_argument("--client", default="")
@@ -463,10 +710,12 @@ def main():
         wait = None
         if args.reply_from or args.reply_inbox or args.reply_subject:
             wait = reply_wait(args.reply_inbox, args.reply_from, args.reply_subject)
-        work = work_wait(args.work, args.store) if args.work else None
-        identifier = add(args.todo, args.why, args.url, args.where, args.block, args.done_file, args.ttl_hours,
-                         mail, wait, work)
-        print(identifier, flush=True)
+        name, filed = "", None
+        if args.ref or (hub() and not args.done_file and args.ttl_hours is None):
+            name, filed = file_in_work(args.todo, args.why, args.url, args.deadline, args.ref, args.store)
+        identifier = add(args.todo, args.why, args.url, args.where, args.block, args.done_file,
+                         DEFAULT_TTL_HOURS if args.ttl_hours is None else args.ttl_hours, mail, wait, filed)
+        print(name or identifier, flush=True)
         anchor = os.getenv("REX_BLOCK", "")
         if anchor and not args.no_float:
             try:
@@ -476,14 +725,19 @@ def main():
     elif args.verb == "check":
         failed = check()
         if failed:
-            raise SystemExit(f"{failed} item(s) could not be checked")
+            raise SystemExit(f"{failed} item(s) or store(s) could not be read")
     elif args.verb == "done":
-        if not done(args.id):
-            raise SystemExit("no open item " + args.id)
+        try:
+            done(args.id, " ".join(args.note) or "这一步做完了")
+        except RuntimeError as error:
+            raise SystemExit(str(error))
+        waiting()  # so `count` does not lag until the next check
     elif args.verb == "list":
-        print(render(items()))
+        cards = items()  # before the stores, as in check
+        found, unread = waiting()
+        print(render(*board(cards, found, args.all), unread))
     elif args.verb == "count":
-        print(len(items()))
+        print(count())
     elif args.verb == "float":
         open_float(args.block, args.client)
     else:

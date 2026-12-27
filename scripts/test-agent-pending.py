@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
+import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 import json
 import os
 from pathlib import Path
+import pty
+import re
+import select
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 script = Path(__file__).resolve().parent / "agent-pending.py"
 spec = importlib.util.spec_from_file_location("agent_pending", script)
@@ -23,6 +29,30 @@ def typed(keys, listed):
         if picked:
             chosen.append(picked)
     return state, chosen
+
+
+def drive(command, env, steps):
+    """Run a program on a terminal; for each (text to wait for, keys) type the keys once the text shows."""
+    child, terminal = pty.fork()
+    if not child:
+        os.execve(command[0], command, env)
+    screen = ""
+    for expected, keys in [*steps, (None, "")]:
+        deadline = time.time() + 20
+        while expected is None or expected not in screen:
+            assert time.time() < deadline, f"never saw {expected!r} in {screen!r}"
+            if not select.select([terminal], [], [], 1)[0]:
+                continue
+            try:
+                data = os.read(terminal, 65536)
+            except OSError:
+                data = b""
+            if not data:
+                assert expected is None, f"it ended before {expected!r}: {screen!r}"
+                return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+            screen += data.decode(errors="ignore")
+        screen = ""
+        os.write(terminal, keys.encode())
 
 
 many = [{"id": f"i{n}", "todo": f"thing {n}"} for n in range(1, 36)]
@@ -144,27 +174,150 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run("check").returncode == 0 and history()[-1] == "replied"
     server.shutdown()
 
-    # Work items: a fake `work` answers from a status file the test rewrites.
-    work = home / "bin/work"
-    work.write_text(f"#!{sys.executable}\n"
-                    "import json, pathlib, sys\n"
-                    f"status = pathlib.Path({str(home / 'work-status')!r}).read_text()\n"
-                    "if not status: sys.exit('no such item')\n"
-                    f"print(json.dumps({{'item': {{'status': status}}, 'store': {str(home / '.work')!r}}}))\n")
-    work.chmod(0o755)
-    state = lambda status: (home / "work-status").write_text(status)
-    step = ("add", "change the password", "--block", "", "--work", "W-0001")
-    state("done")
-    assert run(*step).returncode, "a finished work item is not listed"
-    state("")
-    assert run(*step).returncode, "an unreadable work item is not listed"
-    state("waiting")
-    identifier = run(*step).stdout.strip()
-    assert run("check").returncode == 0 and identifier in run("list").stdout, "still open"
-    state("")
-    assert run("check").returncode and identifier in run("list").stdout, "an unreadable store keeps the item"
-    state("cancelled")
-    assert run("check").returncode == 0 and history()[-1] == "work cancelled"
+    # Work items, with the real CLI: a hub store that registers a second one.
+    real = shutil.which("work")
+    assert real, "work is not on PATH (check.sh puts the built generation there)"
+    (home / "bin/work").symlink_to(real)
+    hub, other, plain = home / "hub/.work", home / "other/.work", home / "plain"
+    plain.mkdir()
+    for store in (hub, other):
+        store.parent.mkdir()
+        subprocess.run([real, "init"], cwd=store.parent, env=env, check=True, capture_output=True)
+    with (hub / "config.yaml").open("a") as config:
+        config.write("stores:\n  me: .work\n  bee: ../other/.work\n")
+    env["WORK_ACTOR"] = "lane"
+
+    def work(store, *a):
+        ran = subprocess.run([real, "--json", "--store", str(store), *a], capture_output=True, text=True, env=env, check=True)
+        return json.loads(ran.stdout)
+
+    show = lambda store, identifier: work(store, "show", identifier)["item"]
+    run = lambda *a, cwd=plain: subprocess.run([sys.executable, "-I", str(script), *a], capture_output=True, text=True,
+                                               env=env, cwd=cwd)
+    cards = lambda: [json.loads(p.read_text()) for p in (home / "pending").glob("*.json")]
+    ids = lambda: {card["id"] for card in cards()}
+    day = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+    for card in cards():
+        run("done", card["id"])
+    assert run("list").stdout.strip() == "没有等你处理的事。" and run("count").stdout.strip() == "0"
+
+    env["AGENT_PENDING_STORE"] = str(hub)
+    filed = run("add", "sign the form", "--why", "rent", "--url", "https://example.com/f", "--deadline", day(2),
+                "--no-float", cwd=other.parent)
+    assert filed.stdout.strip() == "bee:W-0001" and not filed.stderr, (filed.stdout, filed.stderr)
+    item = show(other, "W-0001")
+    assert (item["blocked_on"], item["status"], item["ask"]) == ("xj", "blocked", "sign the form（rent）"), item
+    assert item["links"] == ["https://example.com/f"] and item["deadline"] == day(2) and "next" not in item
+    filed = run("add", "x" * 100, "--no-float")
+    assert filed.stdout.strip() == "me:W-0001" and "最晚哪天动手" in filed.stderr, "outside a store it goes to the hub"
+    assert len(show(hub, "W-0001")["title"]) == 80 and show(hub, "W-0001")["ask"].startswith("x" * 100)
+
+    # The list: due within a week or overdue in full, the rest as one line. Case of the name does not matter.
+    work(hub, "new", "late", "blocked_on=Xj", "ask=pay the bill", "next=agent note", "deadline=" + day(-3))
+    work(hub, "new", "far", "blocked_on=xj", "ask=renew the card", "deadline=" + day(30))
+    work(hub, "new", "agent work", "blocked_on=someone", "ask=not yours")
+    listed = run("list").stdout
+    assert "pay the bill" in listed and "过期 3 天" in listed and "agent note" not in listed, listed
+    assert listed.index("pay the bill") < listed.index("sign the form") and "等你处理 2 项" in listed
+    assert "另有 2 条，其中 1 条没写期限" in listed and "renew the card" not in listed and "not yours" not in listed
+    everything = run("list", "--all").stdout
+    assert "renew the card" in everything and "x" * 100 in everything and "另有" not in everything
+
+    # --id: the old question is shown before it is replaced, the agent's own note stays.
+    asked = run("add", "pay it by phone", "--id", "me:W-0002", "--deadline", day(1), "--no-float")
+    assert asked.stdout.strip() == "me:W-0002" and "pay the bill" in asked.stderr, asked.stderr
+    item = show(hub, "W-0002")
+    assert item["ask"] == "pay it by phone" and item["next"] == "agent note" and item["deadline"] == day(1)
+    work(hub, "new", "over", "status=done")
+    assert run("add", "again", "--id", "me:W-0005").returncode, "a finished work item is not listed"
+    assert run("add", "again", "--id", "me:W-0999").returncode, "an unknown work item is not listed"
+
+    # done answers the item and never closes it; of two cards on one item the first leaves it waiting.
+    assert run("done", "bee:W-0001", "signed", "today").returncode == 0
+    item = show(other, "W-0001")
+    assert item["status"] == "active" and "blocked_on" not in item and item["answers"][0]["answer"] == "signed today"
+    assert run("done", "bee:W-0001").returncode, "it no longer waits"
+    old = lambda name, **extra: (home / f"pending/{name}.json").write_text(json.dumps(
+        {"id": name, "todo": "step " + name, "why": "", "url": "", "where": "", "session": None, "window": None,
+         "block": "", "done_file": "", "created": 1, "expires": 2, **extra}))
+    link = lambda store, identifier: {"id": identifier, "store": str(store.resolve())}
+    old("aaaaaaaa", work=link(hub, "W-0003"))
+    old("bbbbbbbb", work=link(hub, "W-0003"))
+    listed = run("list").stdout
+    assert "step" not in listed and "另有 2 条" in listed, "a card hides behind its item, and does not expire"
+    first = run("done", "aaaaaaaa")
+    assert first.returncode == 0 and first.stderr and show(hub, "W-0003")["blocked_on"] == "xj"
+    assert run("done", "bbbbbbbb").returncode == 0 and "blocked_on" not in show(hub, "W-0003")
+
+    # Handoffs and reminders that expire stay on this machine.
+    before = len(work(hub, "ls", "-a")["items"])
+    run("add", "press enter", "--done-file", str(home / "never"), "--no-float")
+    run("add", "three people wait", "--ttl-hours", "24", "--no-float")
+    assert len(work(hub, "ls", "-a")["items"]) == before
+    assert "press enter" in run("list").stdout and "three people wait" in run("list").stdout
+    for card in cards():
+        if not card.get("work"):
+            run("done", card["id"])
+
+    # check: a card goes once its item stopped waiting; a sent draft answers its item.
+    work(hub, "ask", "W-0004", "call them", "--to", "xj")
+    old("cccccccc", work=link(hub, "W-0004"))
+    assert run("check").returncode == 0 and "cccccccc" in ids(), "still waiting"
+    work(hub, "answer", "W-0004", "called")
+    assert run("check").returncode == 0 and "cccccccc" not in ids() and history()[-1] == "work answered"
+    left = ids()
+    mail(drafts=draft)
+    sent = run("add", "send the reply", "--gmail-draft", "d1", "--deadline", day(0), "--no-float").stdout.strip()
+    assert run("check").returncode == 0 and "今天" in run("list").stdout and len(ids() - left) == 1
+    mail(drafts=gone, threads={"messages": [{"labelIds": ["SENT"], "internalDate": "9999999999000"}]})
+    assert run("check").returncode == 0 and ids() == left and history()[-1] == "sent"
+    assert "blocked_on" not in show(hub, sent.split(":")[1])
+
+    # A store that cannot be read is named with its numbers, and stays in the count.
+    for title in ("one", "two"):
+        work(other, "new", title, "blocked_on=xj", "ask=do " + title, "deadline=" + day(1))
+    old("dddddddd", work=link(other, "W-0003"))
+    assert run("check").returncode == 0
+    counted = run("count").stdout.strip()
+    assert re.fullmatch(r"3 [(]..:..[)]", counted), counted
+    file = other / "items/W-0003.yaml"
+    kept = file.read_text()
+    file.write_text("title: [broken")
+    listed = run("list").stdout
+    assert "bee 读不到 W-0003" in listed and "do one" in listed and "step dddddddd" in listed, listed
+    assert run("check").returncode and run("count").stdout.strip()[0] == "3" and "dddddddd" in ids()
+    other.rename(home / "away")
+    listed = run("list").stdout
+    assert "bee 读不到 W-0002、W-0003" in listed or "bee 读不到 W-0003、W-0002" in listed, listed
+    assert "pay it by phone" in listed and run("count").stdout.strip()[0] == "3"
+    (home / "away").rename(other)
+    file.write_text(kept)
+    config = (hub / "config.yaml").read_text()
+    (hub / "config.yaml").write_text("stores: [")
+    assert "登记表读不到" in run("list").stdout and run("check").returncode
+    assert run("add", "nowhere to file it").returncode, "an unreadable registry is an error, not a local card"
+    (hub / "config.yaml").write_text(config)
+    assert run("check").returncode == 0 and "读不到" not in run("list").stdout
+    run("done", "dddddddd")
+
+    # The layer itself: unfold the rest, strike one item (Enter confirms), and it closes when nothing is left.
+    work(other, "answer", "W-0002", "ok")
+    ui = [sys.executable, "-I", str(script), "ui"]
+    assert drive(ui, env, [("另有 1 条", "a"), ("只看快到期的", "2"), ("没有记下窗口", "d1"), ("划掉 [1] pay it by phone", "\r"),
+                           ("等你处理 1 项", "o1"), ("没有链接", "d1\r")]) == 0
+    assert not cards() and "blocked_on" not in show(hub, "W-0002") and "blocked_on" not in show(hub, "W-0001")
+    assert show(hub, "W-0002")["answers"][-1]["by"] == "xj", "a strike in the layer is the owner's"
+
+    # What the layer lists for one pane: everything it asked for, whenever it is due.
+    todo = {"id": "me:W-1", "work": {"id": "W-1", "store": "s"}, "todo": "t", "deadline": None, "url": "", "where": ""}
+    card = {"id": "c", "work": todo["work"], "url": "u", "where": "here", "raised_by": "block:a"}
+    shown, rest = pending.board([card], [todo], raised_by="block:a")
+    assert [i["id"] for i in shown] == ["me:W-1"] and shown[0]["where"] == "here" and shown[0]["url"] == "u" and not rest
+    assert pending.board([card], [todo], raised_by="block:b") == ([], [])
+    assert pending.board([card], [todo])[1][0]["id"] == "me:W-1" and pending.board([card], [])[0] == [card]
+    del env["AGENT_PENDING_STORE"], env["WORK_ACTOR"]
+    work(hub, "new", "three", "blocked_on=xj", "ask=do three", "deadline=" + day(1))
+    assert "do three" not in run("list").stdout and "(" not in run("count").stdout, "without a registry only this machine"
 
     # Adding from a Rex pane pops one unfocused layer for that pane; a fake rex records what it is asked.
     calls = home / "rex-calls"

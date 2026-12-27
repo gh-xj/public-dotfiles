@@ -143,10 +143,11 @@ out+="${bold_cyan}${path}${reset}"
 printf -v now '%(%H:%M:%S)T' -1 2>/dev/null || now=$(date +%H:%M:%S)  # bash 3.2 has no %()T
 out+="  ${bold_yellow}${now}${reset}"
 
-# The silent mark for the pending list (ctrl+s i); only spawn python when something is listed.
-pending_files=("$HOME"/.local/state/public-dotfiles/pending/*.json)
-if [[ -e "${pending_files[0]}" && -x "$HOME/.local/bin/agent-pending" ]]; then
+# The silent mark for the pending list (ctrl+s i); only spawn python when something may be listed.
+pending_dir="$HOME/.local/state/public-dotfiles/pending"
+pending_files=("$pending_dir"/*.json)
+if [[ ( -e "$pending_dir/tally" || -e "${pending_files[0]}" ) && -x "$HOME/.local/bin/agent-pending" ]]; then
   count=$("$HOME/.local/bin/agent-pending" count 2>/dev/null)
-  [[ "$count" =~ ^[1-9][0-9]*$ ]] && out+=" 待办 ${count}"
+  [[ "$count" =~ ^[1-9] ]] && out+=" 待办 ${count}"
 fi
 printf '%s' "$out"
