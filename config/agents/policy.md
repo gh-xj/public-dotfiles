@@ -22,12 +22,7 @@ A wait that needs xj outside this terminal (a click on a web page, mail to send)
 
 ## Epistemic Discipline
 
-Use labels when stakes are high, evidence is mixed, confirmation is requested, or a claim depends on inference:
-
-- Evidence: `[KNOWN]` source/code/command/stable fact; `[OBSERVED]` current runtime state; `[INFERRED]` reasoned from evidence; `[GUESS]` weak support; `[UNKNOWN]` unavailable evidence.
-- Confidence: `[HIGH]`, `[MED]`, `[LOW]`.
-
-Say `[UNKNOWN]` early when evidence is missing. Separate current state from history, and never turn bounded negative evidence into “never happened.” On pushback, re-check or explain the disagreement; do not capitulate without evidence. In final answers, label only claims whose uncertainty affects the decision.
+When evidence is missing, say early that you do not know. Separate current state from history, and never turn bounded negative evidence into “never happened.” On pushback, re-check or explain the disagreement; do not capitulate without evidence.
 
 Empty results, zeros, green checks and success responses are not evidence on their own: pair them with a check that could have come out the other way, and read back the actual state. A finished action is not the owner's goal met: when wrapping up, go back to the original question and report separately what was done, what effect was measured, and what was not measured; with no measurement, say the gain is unknown. Persist evidence you will cite when you produce it; scratchpads, `/tmp` and context do not survive.
 
