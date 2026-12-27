@@ -156,6 +156,18 @@ class OutputState(unittest.TestCase):
         self.assertFalse(state.feed(b"\x1b]0;t\x1b"))
         self.assertTrue(state.feed(b"\\"))
 
+    def test_tracks_split_characters(self):
+        for char in ("\u00e9", "\u2500", "\U0001f600"):
+            data = char.encode()
+            for cut in range(1, len(data)):
+                state = shape.OutputState()
+                self.assertFalse(state.feed(data[:cut]), (char, cut))
+                self.assertTrue(state.feed(data[cut:]), (char, cut))
+        state = shape.OutputState()
+        state.feed(b"\xe2")
+        self.assertFalse(state.feed(b"\x1b["))  # a cut-off character does not hide the escape
+        self.assertTrue(state.feed(b"0m"))
+
 
 class RealBinary(unittest.TestCase):
     def test_skips_self_and_missing(self):

@@ -171,14 +171,19 @@ def claude_environment():
 
 
 class OutputState:
-    """Tracks whether output is between escape sequences, so injection never splits one."""
+    """Tracks escape sequences and UTF-8 characters, so injection never splits either."""
 
     def __init__(self):
         self.state = 0  # 0 ground, 1 ESC, 2 CSI, 3 string body, 4 ESC inside string
+        self.need = 0  # continuation bytes still owed by the current character
 
     def feed(self, data):
         for byte in data:
             if self.state == 0:
+                if self.need and 0x80 <= byte < 0xC0:
+                    self.need -= 1
+                else:
+                    self.need = 3 if 0xF0 <= byte < 0xF8 else 2 if 0xE0 <= byte < 0xF0 else 1 if 0xC0 <= byte < 0xE0 else 0
                 self.state = 1 if byte == 27 else 0
             elif self.state == 1:
                 if byte == 91:
@@ -193,7 +198,7 @@ class OutputState:
                 self.state = 0 if byte == 7 else 4 if byte == 27 else 3
             else:
                 self.state = 0 if byte == 92 else 4 if byte == 27 else 3
-        return self.state == 0
+        return self.state == 0 and not self.need
 
 
 def scan_input(data):
@@ -385,6 +390,7 @@ def proxy(real, args):
         saved = None
 
     shape, output, results = Shape(), OutputState(), queue.Queue()
+    between = True  # output stands between sequences and characters
     verify = {"wanted": True, "running": False, "again": False}
     flags = {"stop": False}
     last_output = 0.0
@@ -476,7 +482,7 @@ def proxy(real, args):
                     shape.set("normal", "output NORMAL")
                     want_verify()
                 write_all(1, data)
-                output.feed(data)
+                between = output.feed(data)
                 shape.watch(data)
             while True:
                 try:
@@ -490,7 +496,7 @@ def proxy(real, args):
                     want_verify()
             if verify["wanted"] and not verify["running"] and time.monotonic() - last_output >= SETTLE:
                 start_verify()
-            if shape.pending and output.state == 0:
+            if shape.pending and between:
                 try:
                     write_all(1, shape.pending)
                 except OSError:
