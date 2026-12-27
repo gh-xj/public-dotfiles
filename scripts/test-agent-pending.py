@@ -248,7 +248,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run("add", "again", "--id", "me:W-0999").returncode, "an unknown work item is not listed"
 
     # done answers the item and never closes it; of two cards on one item the first leaves it waiting.
-    assert run("done", "bee:W-0001", "signed", "today").returncode == 0
+    closed = run("done", "bee:W-0001", "signed", "today")
+    assert closed.returncode == 0 and "work ask" in closed.stderr, closed.stderr
     item = show(other, "W-0001")
     assert item["status"] == "active" and "blocked_on" not in item and item["answers"][0]["answer"] == "signed today"
     assert run("done", "bee:W-0001").returncode, "it no longer waits"

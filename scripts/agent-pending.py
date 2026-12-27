@@ -479,8 +479,12 @@ def done(identifier, note):
         card = next((card for card in items() if card["id"] == identifier), None)
         if not card:
             raise RuntimeError("no open item " + identifier)
+    item = find(card["work"]["id"], card["work"]["store"])[0] if key(card) else None
+    closing = item.get("ask") if item and waits(item) else ""
     if strike(card, note):
         print(f"{card['work']['id']} 还有另一步在等 {OWNER}，单没解开", file=sys.stderr)
+    elif closing:
+        print(f"{card['work']['id']} 整条问题标成已回答了；里面还有没做完的，用 work ask 写回去: {clean(closing)}", file=sys.stderr)
 
 
 def days_left(deadline):
