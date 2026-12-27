@@ -77,7 +77,7 @@ def concerns(rule, listed=frozenset(), exists=os.path.exists):
     path, address = rule.get("path") or "", rule.get("endpointAddr") or "*"
     port, info = rule.get("endpointPort") or "*", rule.get("csInfo") or {}
     found = []
-    if address in listed:
+    if address in listed and public_ip(address):  # a reserved one is this script's own test
         found.append("on the threat list")
     if TEMPORARY.search(path):
         found.append("runs from a temporary or download folder")

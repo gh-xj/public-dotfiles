@@ -22,6 +22,7 @@ assert notes("/nix/store/" + "a" * 32 + "-git-2.54.0/libexec/git-core/git-remote
 assert notes("/usr/bin/curl", "example.com", "443") == []
 assert notes("/usr/bin/curl", action=0) == []
 assert notes("/Applications/Example.app", "10.0.0.5", "8080") == []
+assert notes("/Applications/Example.app", "247.0.0.1", "443", listed=["247.0.0.1"]) == []
 # Each concern is reported, and only that one.
 assert notes("/Applications/Example.app", "8.8.4.4", "443", listed=["8.8.4.4"]) == ["on the threat list"]
 assert notes("/private/tmp/x/tool") == ["runs from a temporary or download folder"]
