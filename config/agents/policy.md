@@ -18,7 +18,7 @@ For sudo, Touch ID, passwords or consent, run `agent-handoff --wait` in the back
 
 ## Evidence
 
-Say early when you do not know. Empty results, zeros and success responses prove nothing on their own: read back the state with a check that could have failed. A bounded search that finds nothing is not “never happened”. Do not call something done while saying it was not exercised. At the end, report what was done, what effect was measured and what was not, against the original question. Save evidence you will cite; scratchpads do not survive.
+Say early when you do not know. Empty results, zeros and success responses prove nothing on their own: read back the state with a check that could have failed. A bounded search that finds nothing is not “never happened”. Do not call something done while saying it was not exercised. At the end, report what was done, what effect was measured and what was not, against the original question. Save evidence you will cite, never only in scratch. Where the project uses keep, save only policy-permitted evidence there and cite its checked hash. Temporary working files stay temporary; never archive secrets or restricted bodies.
 
 ## Execution
 
