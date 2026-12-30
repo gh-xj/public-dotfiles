@@ -14,4 +14,4 @@ Codex discovery adapter. The canonical project-local skill lives at:
 Read that canonical source before acting. Keep this adapter intentionally small
 so trigger metadata is available to Codex without duplicating the workflow.
 
-Use the owning repo's evidence store for findings that cite original reads. Do not require keep to run an audit.
+Use the owning repo's evidence store for findings that cite original reads. Do not require evid to run an audit.
