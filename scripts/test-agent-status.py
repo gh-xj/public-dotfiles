@@ -111,6 +111,9 @@ try:
     run("agent-pane-title", "clear")
     run("agent-session", "claude", "start", stdin=json.dumps({"session_id": "s1", "cwd": str(repo)}))
     assert label_of(session, block) == repo.name
+    run("agent-pane-title", "set", "role · task")
+    run("agent-session", "claude", "start", stdin=json.dumps({"session_id": "s1", "cwd": str(repo), "source": "compact"}))
+    assert label_of(session, block) == "role · task", "a later SessionStart keeps the label"
     run("agent-session", "codex", "start", stdin=json.dumps({"session_id": "s2", "cwd": str(repo)}))
     assert label_of(session, block) == "Codex · " + repo.name, "non-default providers are prefixed"
     run("agent-pane-title", "clear")

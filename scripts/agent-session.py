@@ -38,6 +38,9 @@ def main():
         if belongs_to_block(block, os.getppid()):
             subprocess.run(["agent-pane-title", "clear"], check=True)
         return
+    # Only a fresh startup takes the repo name: compact, resume, clear and fork keep the pane's label.
+    if data.get("source") not in (None, "", "startup"):
+        return
     # Presentation only: never return Claude sessionTitle, which would replace
     # its native first-prompt title. Official statusLine names supersede this.
     cwd = data.get("cwd") or os.getcwd()
