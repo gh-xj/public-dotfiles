@@ -12,7 +12,8 @@ list are blocked even in quiet mode.
    Settings > General > Login Items & Extensions, allow it to filter network
    content, and keep LuLu's default options.
 3. `lulu-firewall setup` writes the shared settings (sudo) and restarts the
-   filter. Running it again changes nothing. `lulu-firewall status` checks, and
+   filter. Running it again changes nothing, unless the list is not loaded: then
+   it restarts the filter. `lulu-firewall status` checks, and
    tries a listed address nobody can reach: LuLu must refuse it at once.
 
 ## Review
@@ -32,13 +33,18 @@ marked programs are settled; until then new programs are recorded, not stopped.
 - A program with an allow-everything rule is not recorded. LuLu makes such rules
   for Apple programs and for apps installed before it. Do not add them for
   `curl`, `ssh`, `node` or `python`: malware borrows those.
-- LuLu 4.6.0 turns the list off when its Settings window closes without the
-  Lists page having been opened. Open Lists before you close Settings;
-  `lulu-firewall setup` puts the list back.
+- LuLu 4.6.0 turns the list off when its Settings window closes while the block
+  list field is empty. It is empty until you open the Lists page, and stays empty
+  there if the settings changed after LuLu first showed this window. So open
+  Lists before you close Settings. If the box is off or the address is missing,
+  tick the box, go to Rules and back to Lists, and close only when the address
+  shows. `lulu-firewall setup` puts a lost list back.
 - The list has IPv4 addresses only, so a connection over IPv6 is never matched.
 - LuLu takes one list. This is HaGeZi's threat-intelligence IP list, because
   LuLu can match host names only for some programs. LuLu reloads it daily and
-  matches exact addresses. If the download fails, nothing is blocked by it.
+  matches exact addresses. If that one download fails, LuLu blocks nothing until
+  the next one a day later. To load the list at once without sudo, press Return
+  in the block list field on the Lists page.
 - Rules for Nix programs contain the store path, so an update records them anew;
   the review groups them again.
 - No maintained shared rule set for LuLu 2 or later was found (2026-12-26).

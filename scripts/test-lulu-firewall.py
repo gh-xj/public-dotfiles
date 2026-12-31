@@ -38,9 +38,34 @@ assert lulu.program("/nix/store/" + "a" * 32 + "-git-2.54.0/bin/git") == lulu.pr
 line = '{"eventMessage": "blocked /nix/store/%s-curl-8.1.0/bin/curl -> 8.8.4.4:443 (rule: (null))"}'
 assert lulu.blocks([line % ("a" * 32), line % ("b" * 32), '{"eventMessage": "loaded 38 rules"}', '{"count":2,"finished":1}', ""]) == {("nix:curl/bin/curl", "8.8.4.4:443"): 2}
 
+gone = '{"eventMessage": "blocked (null) -> 8.8.4.4:443 (rule: (null))"}'
+assert lulu.blocks([gone]) == {("a program that had already exited", "8.8.4.4:443"): 1}
+
+
+def setup_commands(changed, problems):
+    """Run setup() against a fake Mac; return the commands it would have run."""
+    ran, answers, pids = [], iter(problems), iter(["1", "1", "2", "2", "2"])
+    lulu.os.path.exists = lambda _: True
+    lulu.differences = lambda: changed
+    lulu.blocking_problem = lambda: next(answers)
+    lulu.filter_pid = lambda: next(pids)
+    lulu.time.sleep = lambda _: None
+    lulu.status = lambda: 0
+    lulu.subprocess.run = lambda command, **_: ran.append(command[1])
+    lulu.setup()
+    return ran
+
+
+real = lulu.os.path.exists, lulu.time.sleep, lulu.subprocess.run
+assert setup_commands([], [[]]) == []  # all is well
+assert setup_commands([], [["blocking was not tested, offline"]]) == []  # a restart would lose a good list
+assert setup_commands([], [[lulu.NOT_LOADED], []]) == ["pkill"]
+assert setup_commands(["blockList: ''"], [[]]) == ["defaults"] * len(lulu.SETTINGS) + ["chmod", "pkill"]
+lulu.os.path.exists, lulu.time.sleep, lulu.subprocess.run = real
+
 uid = plistlib.UID
 archive = {"$top": {"root": uid(1)}, "$objects": [
     "$null", {"NS.keys": [uid(2)], "NS.objects": [uid(3)]}, "rules", {"NS.objects": [uid(4)]},
     {"$class": uid(0), "path": uid(5), "pid": uid(0), "creation": uid(6)}, "/bin/example", {"NS.time": 1.5}]}
 assert lulu.unarchive(archive) == {"rules": [{"path": "/bin/example", "pid": None, "creation": 1.5}]}
-print("LuLu review, archive and block-log fixtures passed")
+print("LuLu review, archive, block-log and setup fixtures passed")

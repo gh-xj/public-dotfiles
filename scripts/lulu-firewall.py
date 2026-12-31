@@ -33,6 +33,7 @@ SETTINGS = {
     "blockMode": False, "useBlockList": True, "blockList": BLOCK_LIST,
 }
 APPLE_EPOCH = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
+NOT_LOADED = "a listed address was not blocked: LuLu has not loaded the threat list"
 AD_HOC = 4  # LuLu's enum Signer: None, Apple, AppStore, DevID, AdHoc
 # Tools malware borrows: an allow-everything rule for one of these hides what it is used for.
 BORROWED = re.compile(r"^(curl|wget|nc|ncat|socat|ssh|git-remote-https?|osascript|(ba|z|k|tc)?sh|perl|ruby|php|node|bun|deno|python[\d.]*)$", re.I)
@@ -118,7 +119,7 @@ def blocking_problem():
         return [f"blocking was not tested, the threat list did not download: {error}"]
     if not targets:
         return ["blocking was not tested, the threat list has no reserved address left to try"]
-    return [] if any(refused(a) for a in targets[:5]) else ["a listed address was not blocked: LuLu has not loaded the threat list"]
+    return [] if any(refused(a) for a in targets[:5]) else [NOT_LOADED]
 
 
 def blocks(lines):
@@ -131,7 +132,9 @@ def blocks(lines):
             continue
         match = re.match(r"blocked (.+) -> (\S+) \(rule: ", message)
         if match:
-            found[program(match[1]), match[2]] += 1
+            # LuLu also refuses a connection whose program is already gone; that is no list match
+            name = "a program that had already exited" if match[1] == "(null)" else program(match[1])
+            found[name, match[2]] += 1
     return found
 
 
@@ -188,15 +191,19 @@ def status():
 def setup():
     if not os.path.exists(f"{ROOT}/preferences.plist") or not filter_pid():
         return status()
-    if not differences():
+    changed = differences()
+    # Restart for an unloaded list, but not when the test could not run: offline, a restart would lose a good list.
+    if not changed and blocking_problem() != [NOT_LOADED]:
         return status()
     plist = f"{ROOT}/preferences.plist"
-    for key, want in SETTINGS.items():
-        kind = {bool: "-bool", int: "-int", str: "-string"}[type(want)]
-        subprocess.run(["sudo", "defaults", "write", plist, key, kind, str(want).lower() if kind == "-bool" else str(want)], check=True)
-    subprocess.run(["sudo", "chmod", "644", plist], check=True)
+    if changed:
+        for key, want in SETTINGS.items():
+            kind = {bool: "-bool", int: "-int", str: "-string"}[type(want)]
+            subprocess.run(["sudo", "defaults", "write", plist, key, kind, str(want).lower() if kind == "-bool" else str(want)], check=True)
+        subprocess.run(["sudo", "chmod", "644", plist], check=True)
+        print("LuLu's window still has the old settings: quit LuLu from its menu and open it again before you use Settings")
     old = filter_pid()
-    # The filter reads its settings only at start; macOS starts it again by itself.
+    # The filter reads its settings and the list at start; macOS starts it again by itself.
     subprocess.run(["sudo", "pkill", "-x", EXTENSION], check=True)
     for _ in range(60):
         time.sleep(0.5)
