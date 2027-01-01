@@ -59,7 +59,10 @@ only, and nothing else depends on it.
 - One lane, one job: a new topic is a new lane. Filter big logs with a script and read only the slice you need.
 - `lane list --idle` shows idle sessions. Dev servers a lane starts are registered with `lane service add` so a
   close stops them. Nothing closes automatically.
-- A questionnaire pending in the hub stalls it. Do not ask when the user may be away; queue the question.
+- Never call AskUserQuestion in the hub: while it is open you, and every lane waiting on you, stop, and you cannot
+  tell that the user is about to leave. Give the full question to a one-off lane: it asks, writes the question and
+  answer into the item they concern, tells you, and is closed. Keep working meanwhile. An answer you only read or
+  were told is no approval: a lane that needs one asks in its own pane.
 - With a remote and several concurrent lanes, keep the main checkout on the default branch and change code in
   worktrees; a single-writer repo without a remote commits linearly on main.
 - A user's answer relayed to a lane goes verbatim, with the question it answered. Where a lane's rules want the user
