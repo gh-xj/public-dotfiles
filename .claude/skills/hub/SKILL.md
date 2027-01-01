@@ -38,13 +38,15 @@ only, and nothing else depends on it.
   `lane keep` to exempt one, and `lane recall` to get one list; ask the owner once which of its rows may close.
   Before closing, ask the lane what blocked it and is not filed yet; only the hub sees friction that repeats across
   lanes, so it gets that fixed once.
-- Friction resolver: every hub keeps one resident lane beside it, in the hub's own window, named `friction-<session>`;
-  `lane keep` it. It takes no department work and acts only when called. Call it when a lane is blocked, when a snag
-  comes back, when something is slow or takes needless steps, or when the owner had to do what an agent could. It
-  judges case by case and fixes the cause where it lies, outside the department too, and tells that file's owner. It
-  removes a rule or mends a tool before it adds text, reruns the step that failed before it closes an item, and never
-  widens a permission or skips what needs the owner's approval. Its method lives in the repository's
-  `.work/spaces/friction/`: a new resolver starts cold from there, or writes it, and revises it as it learns.
+- RSI lane: every hub keeps one resident self-improvement lane beside it, in the hub's own window, new ones named
+  `rsi-<session>` (an existing `friction-<session>` carries on); `lane keep` it. It takes no department work and acts
+  only when called: a lane is blocked, a snag comes back, something is slow or takes needless steps, the owner had to
+  do what an agent could, a correction, question or manual step that repeats should go into a doc, skill, check or
+  code, or the harness could work better. It judges case by case and fixes the cause where it lies, outside the
+  department too, and tells that file's owner. It removes a rule or mends a tool before it adds text, reruns the step
+  that failed before it closes an item, and never widens a permission or skips what needs the owner's approval. Its
+  method lives in the repository's `.work/spaces/friction/`: a new lane starts cold from there, or writes it, and
+  revises it as it learns.
 - Converging lanes: when asked to propose convergence, SendMessage each of your own lanes one self-contained
   question (who you are, "do not start new work, your permissions are unchanged") asking for at most five lines:
   state (delivered, in progress, blocked, waiting on the user), what remains, and one of close, merge into <lane>,
@@ -70,7 +72,6 @@ only, and nothing else depends on it.
   when one lane can own it.
 - Parallelism: split only genuinely independent work; give each lane a self-contained brief and concrete paths. Cap
   local workers at 16 and total fan-out at 24. After a quota or resource error, inspect completed work before
-  spawning more lanes. Except for the friction resolver, do not keep idle lanes open without a
-  reason.
+  spawning more lanes. Except for the RSI lane, do not keep idle lanes open without a reason.
 
 Everything else is your judgment.
