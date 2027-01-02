@@ -51,7 +51,7 @@
     ],
     "defaultMode": "bypassPermissions"
   },
-  "cleanupPeriodDays": 365,
+  "cleanupPeriodDays": 36500,
   "hooks": {
     "UserPromptSubmit": [
       {
