@@ -40,19 +40,23 @@ def record(waited, ran, rc):
                             "ran_s": round(ran), "rc": rc}) + "\n")
 
 
-start, said = time.monotonic(), False
-while True:
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        break
-    except BlockingIOError:
-        if time.monotonic() - start >= a.timeout:
-            record(time.monotonic() - start, 0, None)
-            sys.exit(f"agent-queue: gave up after {a.timeout:g}s behind {holder()}; nothing ran")
-        if not said:
-            print(f"agent-queue: queued behind {holder()}", file=sys.stderr, flush=True)
-            said = True
-        time.sleep(1)
+def give_up(*_):
+    record(time.monotonic() - start, 0, None)
+    sys.exit(f"agent-queue: gave up after {a.timeout:g}s behind {holder()}; nothing ran")
+
+
+start = time.monotonic()
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    if a.timeout <= 0:
+        give_up()
+    print(f"agent-queue: queued behind {holder()}", file=sys.stderr, flush=True)
+    # A blocking wait, woken by the release: a polling waiter loses to lockf users for ever.
+    signal.signal(signal.SIGALRM, give_up)
+    signal.setitimer(signal.ITIMER_REAL, a.timeout)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    signal.setitimer(signal.ITIMER_REAL, 0)
 
 with open(f"{base}.holder", "w") as f:
     json.dump({"pid": os.getpid(), "cwd": os.getcwd(), "since": time.time()}, f)

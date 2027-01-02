@@ -17,11 +17,13 @@ with tempfile.TemporaryDirectory() as home:
         time.sleep(0.05)
     late = q("--timeout", "0", "--", "touch", f"{home}/ran")
     assert late.returncode == 1 and "gave up" in late.stderr and not os.path.exists(f"{home}/ran"), late
+    timed = q("--timeout", "0.3", "--", "touch", f"{home}/ran")
+    assert "gave up" in timed.stderr and not os.path.exists(f"{home}/ran"), timed
     waited = q("--", "echo", "after")
     assert waited.stdout == "after\n" and f"queued behind pid {first.pid} in " in waited.stderr, waited
     assert first.wait() == 0 and "queued" not in q("--", "true").stderr
     with open(f"{home}/.local/state/agent-verify.log") as f:
         rows = [json.loads(line) for line in f]
-    assert rows[0]["rc"] == 7 and [r["rc"] for r in rows].count(None) == 1, rows  # None: gave up
+    assert rows[0]["rc"] == 7 and [r["rc"] for r in rows].count(None) == 2, rows  # None: gave up
     assert max(r["waited_s"] for r in rows) >= 1, rows
 print("agent-queue fixtures passed")
