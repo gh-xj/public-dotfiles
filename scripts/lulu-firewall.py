@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Set up and review LuLu, the outbound firewall. See docs/lulu.md.
 
-  lulu-firewall setup          write the shared settings (asks for sudo), keep LuLu's log for 30 days,
-                               and restart LuLu's filter when its settings changed
+  lulu-firewall setup          write the shared settings (asks for sudo), ask macOS to keep LuLu's log
+                               for 30 days, and restart LuLu's filter when its settings changed
   lulu-firewall status         compare the live settings with the shared ones and test that a listed
                                address is blocked; exit 1 on a problem
   lulu-firewall review [--days N] [--offline]
@@ -33,7 +33,8 @@ SETTINGS = {
     "allowApple": True, "allowInstalled": True, "allowDNS": True, "allowLocalHost": True,
     "blockMode": False, "useBlockList": True, "blockList": BLOCK_LIST,
 }
-# Only the system log says what LuLu blocked, and a busy Mac drops it within hours.
+# Only the system log says what LuLu blocked, and a busy Mac drops it within hours. This keeps most of
+# it for longer, not all: macOS still deletes log files when its store is full.
 LOG_PLIST = "/Library/Preferences/Logging/Subsystems/com.objective-see.lulu.plist"
 LOG_SETTING = {"DEFAULT-OPTIONS": {"TTL": {"Default": 30}}}  # days
 APPLE_EPOCH = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
@@ -185,7 +186,7 @@ def log_problem():
             kept = plistlib.load(handle) == LOG_SETTING
     except (OSError, plistlib.InvalidFileException):
         kept = False
-    return [] if kept else ["LuLu's log is not kept for 30 days, so old blocks are lost: run lulu-firewall setup"]
+    return [] if kept else ["macOS is not asked to keep LuLu's log, so blocks are lost within hours: run lulu-firewall setup"]
 
 
 def filter_pid():

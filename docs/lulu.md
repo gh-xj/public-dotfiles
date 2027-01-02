@@ -11,7 +11,7 @@ list are blocked even in quiet mode.
 2. By hand, once: `open -a LuLu`, approve its network extension in System
    Settings > General > Login Items & Extensions, allow it to filter network
    content, and keep LuLu's default options.
-3. `lulu-firewall setup` writes the shared settings (sudo), tells macOS to keep
+3. `lulu-firewall setup` writes the shared settings (sudo), asks macOS to keep
    LuLu's log for 30 days, and restarts the filter. Running it again changes
    nothing, unless the list is not loaded: then it restarts the filter.
    `lulu-firewall status` checks all this, and tries a listed address nobody can
@@ -24,7 +24,10 @@ marks the ones worth a look. A mark is a reason to check, not a verdict. Its
 output shows which services the owner uses: keep it out of this repo.
 
 It ends with what LuLu blocked. Only the system log has that. A busy Mac drops it
-within hours, so `setup` keeps LuLu's part for 30 days.
+within hours, so `setup` asks macOS to keep LuLu's part for 30 days. That helps
+but is no guarantee: macOS still deletes log files when its store is full. On
+2027-01-02 two whole days of that week were gone. No blocks listed for a day does
+not prove that there were none.
 
 Edit or delete rules in LuLu's Rules window. Leave quiet mode only once the
 marked programs are settled; until then new programs are recorded, not stopped.
