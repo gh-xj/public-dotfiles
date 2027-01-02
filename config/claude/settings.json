@@ -53,6 +53,19 @@
   },
   "cleanupPeriodDays": 36500,
   "hooks": {
+    "PostCompact": [
+      {
+        "matcher": "manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.local/bin/agent-align-rewake\"",
+            "asyncRewake": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
