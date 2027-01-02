@@ -40,6 +40,8 @@ in
           "${config.home.homeDirectory}/.local/bin/agent-pending" "check"
         ];
         StartInterval = 600;
+        # The .work items it reads may be online-only in Dropbox.
+        MaterializeDatalessFiles = true;
         ProcessType = "Background";
         LowPriorityIO = true;
         Nice = 10;
