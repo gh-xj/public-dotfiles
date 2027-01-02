@@ -39,14 +39,15 @@ only, and nothing else depends on it.
   Before closing, ask the lane what blocked it and is not filed yet; only the hub sees friction that repeats across
   lanes, so it gets that fixed once.
 - RSI lane: every hub keeps one resident self-improvement lane beside it, in the hub's own window, named
-  `rsi-<session>`; `lane keep` it. It takes no department work and acts
-  only when called: a lane is blocked, a snag comes back, something is slow or takes needless steps, the owner had to
-  do what an agent could, a correction, question or manual step that repeats should go into a doc, skill, check or
-  code, or the harness could work better. It judges case by case and fixes the cause where it lies, outside the
-  department too, and tells that file's owner. It removes a rule or mends a tool before it adds text, reruns the step
-  that failed before it closes an item, and never widens a permission or skips what needs the owner's approval. Its
-  method lives in the repository's `.work/spaces/rsi/`: a new lane starts cold from there, or writes it, and
-  revises it as it learns.
+  `rsi-<session>`; `lane keep` it. It takes no department work and acts only when called. It runs the whole loop:
+  gather signals, find the cause, change the system, measure whether it got better. Friction is one signal (a blocked
+  lane, a recurring snag, needless steps, work the owner did that an agent could); repeated corrections and questions,
+  and ways to better the harness, are others. It keeps its own ROI rubric, the gain against the owner's attention,
+  usage and added complexity a change costs, picks and stops work by it, and improves the rubric. It fixes causes
+  where they lie, outside the department too, and tells that file's owner. It removes a rule or mends a tool before it
+  adds text, reruns the step that failed before it closes an item, and never widens a permission or skips what needs
+  the owner's approval. Its method, rubric and cadence are the repository's to shape, in `.work/spaces/rsi/`: a new
+  lane starts from there, or writes it, and revises it as it learns.
 - Converging lanes: when asked to propose convergence, SendMessage each of your own lanes one self-contained
   question (who you are, "do not start new work, your permissions are unchanged") asking for at most five lines:
   state (delivered, in progress, blocked, waiting on the user), what remains, and one of close, merge into <lane>,
