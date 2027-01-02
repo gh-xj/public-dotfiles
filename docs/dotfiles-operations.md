@@ -166,6 +166,7 @@ parked swap from active paging.
   (a negative result means the counter wrapped; run it again).
 - Heavy gates and test runs: `agent-queue -- COMMAND` runs one at a time on
   this machine. It names the holder while waiting and gives up after an hour.
+  Waiting and run times are in `~/.local/state/agent-verify.log`.
 - Report another session's process to its owner. To halt the damage first,
   `kill -STOP PID` is reversible (`kill -CONT`); save
   `ps -o pid,ppid,etime,command -p PID` before any kill. A stopped process

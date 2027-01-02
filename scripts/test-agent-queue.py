@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fixtures for agent-queue, in a throwaway HOME."""
-import os, subprocess, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 
 Q = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent-queue.py")
 with tempfile.TemporaryDirectory() as home:
@@ -20,4 +20,8 @@ with tempfile.TemporaryDirectory() as home:
     waited = q("--", "echo", "after")
     assert waited.stdout == "after\n" and f"queued behind pid {first.pid} in " in waited.stderr, waited
     assert first.wait() == 0 and "queued" not in q("--", "true").stderr
+    with open(f"{home}/.local/state/agent-verify.log") as f:
+        rows = [json.loads(line) for line in f]
+    assert rows[0]["rc"] == 7 and [r["rc"] for r in rows].count(None) == 1, rows  # None: gave up
+    assert max(r["waited_s"] for r in rows) >= 1, rows
 print("agent-queue fixtures passed")

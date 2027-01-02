@@ -33,6 +33,13 @@ def holder():
         return "an unnamed holder"
 
 
+def record(waited, ran, rc):
+    """One line per run, to see where the waiting goes."""
+    with open(f"{base}.log", "a") as f:
+        f.write(json.dumps({"at": int(time.time()), "cwd": os.getcwd(), "waited_s": round(waited),
+                            "ran_s": round(ran), "rc": rc}) + "\n")
+
+
 start, said = time.monotonic(), False
 while True:
     try:
@@ -40,6 +47,7 @@ while True:
         break
     except BlockingIOError:
         if time.monotonic() - start >= a.timeout:
+            record(time.monotonic() - start, 0, None)
             sys.exit(f"agent-queue: gave up after {a.timeout:g}s behind {holder()}; nothing ran")
         if not said:
             print(f"agent-queue: queued behind {holder()}", file=sys.stderr, flush=True)
@@ -48,10 +56,12 @@ while True:
 
 with open(f"{base}.holder", "w") as f:
     json.dump({"pid": os.getpid(), "cwd": os.getcwd(), "since": time.time()}, f)
+began = time.monotonic()
 os.environ["AGENT_QUEUE_HELD"] = " ".join(held + [a.name])
 child = subprocess.Popen(a.command)
 for s in (signal.SIGTERM, signal.SIGHUP):
     signal.signal(s, lambda n, _: child.send_signal(n))
 signal.signal(signal.SIGINT, signal.SIG_IGN)  # the terminal sends it to the child too
 rc = child.wait()
+record(began - start, time.monotonic() - began, rc)
 sys.exit(rc if rc >= 0 else 128 - rc)
