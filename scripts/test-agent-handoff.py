@@ -35,3 +35,13 @@ with tempfile.TemporaryDirectory() as tmp:
     blocked = shown.index("\x1b]7501;state=blocked:kind=permission:app=agent-handoff:msg=d2h5\x1b\\")
     assert blocked < shown.index("\x1b]7501;state=clear\x1b\\"), "blocked while waiting, cleared before it runs"
     assert json.loads(status.read_text())["exit"] == 0, status.read_text()
+    assert handoff.started_marker(status).exists(), "an accepted line leaves the started marker"
+
+    # A closed pane: never started is abandoned, started is interrupted; a timeout splits the same way.
+    handoff.rex = lambda *a: subprocess.CompletedProcess(a, 1, "", "")
+    gone = Path(tmp) / "gone.json"
+    assert handoff.wait(gone, "b", 5)["state"] == "abandoned"
+    assert handoff.wait(gone, "b", 0)["state"] == "timeout"
+    handoff.started_marker(gone).touch()
+    assert handoff.wait(gone, "b", 5)["state"] == "interrupted"
+    assert handoff.wait(gone, "b", 0)["state"] == "running"

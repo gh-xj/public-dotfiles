@@ -3,7 +3,11 @@
 
 The pane prints why above an editable, pre-filled prompt. xj reads it and presses Enter; the exit
 status then lands in a status file. Run with --wait in the background and the harness re-invokes the
-agent when the command has finished, was abandoned, or timed out.
+agent when the command has finished, was closed, or timed out. State in the result JSON:
+ran; cancelled or abandoned (never started); interrupted (Enter pressed, pane closed mid-run: it may
+have run in part); running (still going at --timeout, pane left open); timeout (never started).
+
+Put every step a program can do into one script, so the human presses Enter only once.
 """
 import argparse
 import base64
@@ -27,6 +31,7 @@ vared -p '%# ' line; typed=$?
 printf '\e]7501;state=clear\e\\'
 (( typed == 0 )) || { print -r -- '{"exit": null, "state": "cancelled"}' > "$4.tmp"; mv "$4.tmp" "$4"; exit 0 }
 if [[ -z ${line//[[:space:]]/} ]]; then print -r -- '{"exit": null, "state": "cancelled"}' > "$4.tmp"; mv "$4.tmp" "$4"; exit 0; fi
+: > "$4.started"  # from here on, a closed pane means the command may have run in part
 [[ -n $3 ]] && cd -- "$3"
 export PATH="$PATH:$HOME/.local/bin:$HOME/.local/state/nix/profiles/home-manager/home-path/bin:/opt/homebrew/bin:$HOME/.local/share/mise/shims:/nix/var/nix/profiles/default/bin"
 eval "$line"
@@ -60,15 +65,21 @@ def status_dir():
     return root
 
 
+def started_marker(status):
+    return Path(str(status) + ".started")
+
+
 def wait(status, block, timeout):
     deadline = time.time() + timeout
     while time.time() < deadline:
         if status.exists():
             return json.loads(status.read_text())
         if rex("block", "inspect", block, "--json").returncode:  # pane closed without running
-            return json.loads(status.read_text()) if status.exists() else {"state": "abandoned", "exit": None}
+            if status.exists():
+                return json.loads(status.read_text())
+            return {"state": "interrupted" if started_marker(status).exists() else "abandoned", "exit": None}
         time.sleep(1)
-    return {"state": "timeout", "exit": None}
+    return {"state": "running" if started_marker(status).exists() else "timeout", "exit": None}
 
 
 def float_pane(anchor, command, label, focus):
@@ -148,8 +159,11 @@ def main():
         return
     print(json.dumps({**info, "waiting": True}), flush=True)
     result = wait(status, block, args.timeout)
-    if layer_id and result["state"] != "ran":  # a ran pane closes itself on keypress; others would linger
+    # A ran pane closes itself on keypress and a running one must not be killed; others would linger.
+    if layer_id and result["state"] not in ("ran", "running"):
         close_layer(anchor, layer_id)
+    if result["state"] != "running":
+        started_marker(status).unlink(missing_ok=True)
     print(json.dumps({**info, **result}))
     if result["state"] == "ran" and result["exit"] == 0:
         return
