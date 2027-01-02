@@ -24,6 +24,7 @@ let plugins = import ./zsh-plugins.nix pkgs; in [
   pkgs.starship
   pkgs.tealdeer
   (pkgs.callPackage ./yazi.nix { })
+  pkgs.witr # which agent session or job started a process
   pkgs."yq-go"
   pkgs.zoxide
   pkgs.zsh
