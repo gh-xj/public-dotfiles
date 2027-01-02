@@ -11,10 +11,11 @@ list are blocked even in quiet mode.
 2. By hand, once: `open -a LuLu`, approve its network extension in System
    Settings > General > Login Items & Extensions, allow it to filter network
    content, and keep LuLu's default options.
-3. `lulu-firewall setup` writes the shared settings (sudo) and restarts the
-   filter. Running it again changes nothing, unless the list is not loaded: then
-   it restarts the filter. `lulu-firewall status` checks, and
-   tries a listed address nobody can reach: LuLu must refuse it at once.
+3. `lulu-firewall setup` writes the shared settings (sudo), tells macOS to keep
+   LuLu's log for 30 days, and restarts the filter. Running it again changes
+   nothing, unless the list is not loaded: then it restarts the filter.
+   `lulu-firewall status` checks all this, and tries a listed address nobody can
+   reach: LuLu must refuse it at once.
 
 ## Review
 
@@ -22,8 +23,8 @@ list are blocked even in quiet mode.
 marks the ones worth a look. A mark is a reason to check, not a verdict. Its
 output shows which services the owner uses: keep it out of this repo.
 
-It ends with what LuLu blocked. Only the system log has that, and a busy Mac may
-keep it for just a few hours.
+It ends with what LuLu blocked. Only the system log has that. A busy Mac drops it
+within hours, so `setup` keeps LuLu's part for 30 days.
 
 Edit or delete rules in LuLu's Rules window. Leave quiet mode only once the
 marked programs are settled; until then new programs are recorded, not stopped.
@@ -50,4 +51,5 @@ marked programs are settled; until then new programs are recorded, not stopped.
 - No maintained shared rule set for LuLu 2 or later was found (2026-12-26).
 
 Undo: turn off the list or quiet mode in LuLu's settings, or choose Uninstall
-from its menu.
+from its menu. For the log:
+`sudo rm /Library/Preferences/Logging/Subsystems/com.objective-see.lulu.plist`.

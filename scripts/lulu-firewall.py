@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Set up and review LuLu, the outbound firewall. See docs/lulu.md.
 
-  lulu-firewall setup          write the shared settings (asks for sudo) and restart LuLu's filter
+  lulu-firewall setup          write the shared settings (asks for sudo), keep LuLu's log for 30 days,
+                               and restart LuLu's filter when its settings changed
   lulu-firewall status         compare the live settings with the shared ones and test that a listed
                                address is blocked; exit 1 on a problem
   lulu-firewall review [--days N] [--offline]
@@ -32,6 +33,9 @@ SETTINGS = {
     "allowApple": True, "allowInstalled": True, "allowDNS": True, "allowLocalHost": True,
     "blockMode": False, "useBlockList": True, "blockList": BLOCK_LIST,
 }
+# Only the system log says what LuLu blocked, and a busy Mac drops it within hours.
+LOG_PLIST = "/Library/Preferences/Logging/Subsystems/com.objective-see.lulu.plist"
+LOG_SETTING = {"DEFAULT-OPTIONS": {"TTL": {"Default": 30}}}  # days
 APPLE_EPOCH = datetime.datetime(2001, 1, 1, tzinfo=datetime.timezone.utc)
 NOT_LOADED = "a listed address was not blocked: LuLu has not loaded the threat list"
 AD_HOC = 4  # LuLu's enum Signer: None, Apple, AppStore, DevID, AdHoc
@@ -175,6 +179,15 @@ def differences():
     return [f"{key}: {live.get(key)!r}, shared setting is {want!r}" for key, want in SETTINGS.items() if live.get(key) != want]
 
 
+def log_problem():
+    try:
+        with open(LOG_PLIST, "rb") as handle:
+            kept = plistlib.load(handle) == LOG_SETTING
+    except (OSError, plistlib.InvalidFileException):
+        kept = False
+    return [] if kept else ["LuLu's log is not kept for 30 days, so old blocks are lost: run lulu-firewall setup"]
+
+
 def filter_pid():
     return subprocess.run(["pgrep", "-x", EXTENSION], capture_output=True, text=True).stdout.strip()
 
@@ -183,7 +196,7 @@ def status():
     if not os.path.exists(f"{ROOT}/preferences.plist"):
         print("LuLu is not set up yet: open it and approve its system extension (docs/lulu.md)")
         return 1
-    problems = differences() + (blocking_problem() if filter_pid() else ["the filter is not running"])
+    problems = differences() + log_problem() + (blocking_problem() if filter_pid() else ["the filter is not running"])
     print("\n".join(problems) or "LuLu runs with the shared settings and blocks a listed address")
     return 1 if problems else 0
 
@@ -191,6 +204,10 @@ def status():
 def setup():
     if not os.path.exists(f"{ROOT}/preferences.plist") or not filter_pid():
         return status()
+    if log_problem():
+        subprocess.run(["sudo", "mkdir", "-p", os.path.dirname(LOG_PLIST)], check=True)
+        subprocess.run(["sudo", "tee", LOG_PLIST], input=plistlib.dumps(LOG_SETTING), stdout=subprocess.DEVNULL, check=True)
+        subprocess.run(["sudo", "chmod", "644", LOG_PLIST], check=True)
     changed = differences()
     # Restart for an unloaded list, but not when the test could not run: offline, a restart would lose a good list.
     if not changed and blocking_problem() != [NOT_LOADED]:

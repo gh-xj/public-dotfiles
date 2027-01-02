@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import plistlib
+import tempfile
 
 spec = importlib.util.spec_from_file_location("lulu", Path(__file__).with_name("lulu-firewall.py"))
 lulu = importlib.util.module_from_spec(spec)
@@ -42,11 +43,12 @@ gone = '{"eventMessage": "blocked (null) -> 8.8.4.4:443 (rule: (null))"}'
 assert lulu.blocks([gone]) == {("a program that had already exited", "8.8.4.4:443"): 1}
 
 
-def setup_commands(changed, problems):
+def setup_commands(changed, problems, log=()):
     """Run setup() against a fake Mac; return the commands it would have run."""
     ran, answers, pids = [], iter(problems), iter(["1", "1", "2", "2", "2"])
     lulu.os.path.exists = lambda _: True
     lulu.differences = lambda: changed
+    lulu.log_problem = lambda: log
     lulu.blocking_problem = lambda: next(answers)
     lulu.filter_pid = lambda: next(pids)
     lulu.time.sleep = lambda _: None
@@ -56,10 +58,21 @@ def setup_commands(changed, problems):
     return ran
 
 
+with tempfile.TemporaryDirectory() as folder:
+    lulu.LOG_PLIST = f"{folder}/log.plist"
+    assert len(lulu.log_problem()) == 1  # no file
+    Path(lulu.LOG_PLIST).write_bytes(b"not a plist")
+    assert len(lulu.log_problem()) == 1
+    Path(lulu.LOG_PLIST).write_bytes(plistlib.dumps({"DEFAULT-OPTIONS": {"TTL": {"Default": 1}}}))
+    assert len(lulu.log_problem()) == 1
+    Path(lulu.LOG_PLIST).write_bytes(plistlib.dumps(lulu.LOG_SETTING))
+    assert lulu.log_problem() == []
+
 real = lulu.os.path.exists, lulu.time.sleep, lulu.subprocess.run
 assert setup_commands([], [[]]) == []  # all is well
 assert setup_commands([], [["blocking was not tested, offline"]]) == []  # a restart would lose a good list
 assert setup_commands([], [[lulu.NOT_LOADED], []]) == ["pkill"]
+assert setup_commands([], [[]], ["log not kept"]) == ["mkdir", "tee", "chmod"]  # the filter keeps running
 assert setup_commands(["blockList: ''"], [[]]) == ["defaults"] * len(lulu.SETTINGS) + ["chmod", "pkill"]
 lulu.os.path.exists, lulu.time.sleep, lulu.subprocess.run = real
 
