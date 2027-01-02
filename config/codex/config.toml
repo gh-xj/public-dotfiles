@@ -10,3 +10,6 @@ daemon_auto_start = false
 [tui]
 vim_mode_default = true
 theme = "catppuccin-latte"
+
+[analytics]
+enabled = false
