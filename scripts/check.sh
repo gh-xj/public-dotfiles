@@ -39,6 +39,7 @@ python3 scripts/verify-generated-links.py "$generation" \
 python3 scripts/test-agent-guard.py
 python3 scripts/test-agent-status.py
 python3 scripts/test-agent-handoff.py
+python3 scripts/test-agent-queue.py
 PATH="$generation/home-path/bin:$PATH" python3 scripts/test-agent-pending.py
 python3 scripts/test-claude-shape.py
 python3 scripts/test-lulu-firewall.py

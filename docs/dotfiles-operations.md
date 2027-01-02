@@ -160,6 +160,12 @@ parked swap from active paging.
   `ps -Eww -o command= -p PID | grep -o 'REX_BLOCK=block:[0-9a-f-]\{36\}'` and look
   that ID up in `rex block ls -A --short=false`. Without `-A` only one session
   is listed. An ID missing from that list means the process outlived its pane.
+- Which parent: `witr --pid PID --tree` traces what started a process.
+- Process churn: short-lived processes do not show in `ps`. New PIDs per second:
+  `a=$(sh -c 'echo $$'); sleep 10; echo $(( ($(sh -c 'echo $$') - a) / 10 ))`
+  (a negative result means the counter wrapped; run it again).
+- Heavy gates and test runs: `agent-queue -- COMMAND` runs one at a time on
+  this machine. It names the holder while waiting and gives up after an hour.
 - Report another session's process to its owner. To halt the damage first,
   `kill -STOP PID` is reversible (`kill -CONT`); save
   `ps -o pid,ppid,etime,command -p PID` before any kill. A stopped process

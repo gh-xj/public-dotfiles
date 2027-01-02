@@ -26,6 +26,7 @@ in
       ".local/bin/agent-job" = mkRepoFile "scripts/agent-job.py";
       ".local/bin/agent-handoff" = mkRepoFile "scripts/agent-handoff.py";
       ".local/bin/agent-pending" = mkRepoFile "scripts/agent-pending.py";
+      ".local/bin/agent-queue" = mkRepoFile "scripts/agent-queue.py";
       ".local/bin/agent-rex-resume" = mkRepoFile "scripts/rex-resume-hook.py";
       # Not ~/.local/bin: that path belongs to Claude's installer-managed binary.
       ".local/share/claude-shape/claude" = mkRepoFile "scripts/claude-shape.py";
